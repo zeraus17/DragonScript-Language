@@ -15,6 +15,7 @@ const RUNTIME: &[(&str, &str)] = &[
     ("linux.c", include_str!("../../compilador/runtime/linux.c")),
     ("kernel.c", include_str!("../../compilador/runtime/kernel.c")),
     ("interrupciones.c", include_str!("../../compilador/runtime/interrupciones.c")),
+    ("disco.c", include_str!("../../compilador/runtime/disco.c")),
     ("arranque.S", include_str!("../../compilador/runtime/arranque.S")),
     ("enlazado.ld", include_str!("../../compilador/runtime/enlazado.ld")),
 ];
@@ -40,7 +41,8 @@ fn gcc(code: &str, output: &str, kernel: bool) -> Result<(), String> {
                 .arg(dir.join("enlazado.ld"))
                 .arg(dir.join("arranque.S"))
                 .arg(dir.join("kernel.c"))
-                .arg(dir.join("interrupciones.c"));
+                .arg(dir.join("interrupciones.c"))
+                .arg(dir.join("disco.c"));
         } else {
             cmd.arg(dir.join("linux.c"));
         }
@@ -104,7 +106,7 @@ mod tests {
     #[test]
     fn rechaza_errores() {
         for code in ["KI a = 1\na = \"hola\"\n", "KI b: byte = 300\n", "SCOUTER x\n",
-                     "ESCRIBIR_BYTE(0, 1)\n", "TECNICA f(): entero {\n SCOUTER 1\n}\n"] {
+                     "ESCRIBIR_BYTE(0, 1)\n", "ESFERA x: entero\nSCOUTER x\n", "TECNICA f(): entero {\n SCOUTER 1\n}\n"] {
             assert!(generar_c(code, true).is_err(), "{code}");
         }
     }

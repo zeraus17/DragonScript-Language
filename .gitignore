@@ -38,3 +38,7 @@ htmlcov/
 # Sistema operativo
 .DS_Store
 Thumbs.db
+
+*.iso
+*.elf
+*.img

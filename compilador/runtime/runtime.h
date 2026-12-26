@@ -4,6 +4,8 @@
 
 void ds_principal(void);
 _Noreturn void ds_panico(const char *mensaje);
+void ds_poseer(int *candado);
+void ds_soltar(int *candado);
 void *ds_reservar(size_t bytes);
 void ds_scouter_texto(const char *t);
 void ds_scouter_entero(int32_t n);
@@ -39,6 +41,10 @@ static inline uint32_t ds_CORRER_DER(uint32_t a, uint32_t b) { return b < 32 ? a
 
 #ifdef __i386__
 void ds_iniciar_interrupciones(void);
+int ds_DISCO_LEER(void);
+int ds_DISCO_GUARDAR(void);
+uint8_t ds_DISCO_BYTE(int32_t i);
+void ds_DISCO_PONER(int32_t i, uint8_t v);
 void ds_clonar(void (*tecnica)(void));
 int32_t ds_TECLA(void);
 int32_t ds_TICKS(void);

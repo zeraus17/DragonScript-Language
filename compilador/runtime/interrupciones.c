@@ -14,7 +14,7 @@ static volatile uint8_t cola[64];
 static volatile uint32_t entra, sale;
 
 /* Multitarea: la tarea 0 es la consola; las demas son clones. */
-#define TAREAS 5
+#define TAREAS 8
 static struct { uint32_t esp; int viva; void (*tecnica)(void); } tareas[TAREAS] = { { 0, 1, 0 } };
 static _Alignas(16) uint8_t pilas[TAREAS][8192];
 static int actual;
@@ -102,6 +102,18 @@ void ds_iniciar_interrupciones(void) {
     while (ds_LEER_PUERTO(0x64) & 1) ds_LEER_PUERTO(0x60);
     __asm__ volatile("sti");
 }
+
+/* Un solo dueño por vez: si esta ocupado, espera su turno. */
+void ds_poseer(int *candado) {
+    for (;;) {
+        __asm__ volatile("cli");
+        if (!*candado) break;
+        __asm__ volatile("sti; hlt");
+    }
+    *candado = 1;
+    __asm__ volatile("sti");
+}
+void ds_soltar(int *candado) { *(volatile int *)candado = 0; }
 
 int32_t ds_TECLA(void) { return sale == entra ? 0 : cola[sale++ % sizeof cola]; }
 int32_t ds_TICKS(void) { return (int32_t)ticks; }

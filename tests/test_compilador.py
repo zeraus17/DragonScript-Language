@@ -55,6 +55,14 @@ SCOUTER lista[2]
         r = ejecutar("KI z = 0\nSCOUTER 1 / z\n")
         self.assertIn("Vegeta", r.stderr)
 
+    def test_esfera_con_duenio(self):
+        r = ejecutar("ESFERA x: entero = 1\nPOSEER x {\n x += 1\n SCOUTER x\n}\n")
+        self.assertEqual(r.stdout, "2\n")
+        for codigo in ("ESFERA x: entero = 1\nSCOUTER x\n",
+                       "ESFERA x: entero\nESFERA y: entero\nPOSEER x {\n POSEER y {\n }\n}\n"):
+            with self.subTest(codigo=codigo), self.assertRaises(ErrorCompilacion):
+                generar_c(codigo)
+
     def test_errores_antes_de_ejecutar(self):
         for codigo in ('KI a = 1\na = "hola"\n',
                        "KI b: byte = 300\n",

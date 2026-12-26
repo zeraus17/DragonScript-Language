@@ -45,6 +45,8 @@ pub enum S {
     ForEach(String, Expr, Vec<Stmt>),
     Unsafe(Vec<Stmt>),
     Clone(Expr),
+    Sphere(Box<Stmt>, String),
+    Own(String, Vec<Stmt>),
     Return(Option<Expr>),
     Expr(Expr),
     Function(Function),

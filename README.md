@@ -22,6 +22,11 @@ compilador-rust/target/debug/dragonc kernel/kernel.ds --destino kernel -o kernel
 qemu-system-i386 -kernel kernel.elf
 ```
 
+Para crear una imagen de arranque: `./crear_iso.sh` (necesita `grub-pc-bin`, `xorriso` y `mtools`).
+
+Los datos compartidos se declaran con `ESFERA` y solo se pueden usar dentro de `POSEER`:
+el compilador rechaza cualquier otro acceso.
+
 Requiere Linux con `gcc`, `cargo` y `qemu-system-x86`. Escribí `roshi` para ver los comandos.
 Más detalles en [COMPILADOR.md](COMPILADOR.md).
 

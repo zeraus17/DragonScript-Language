@@ -1,6 +1,6 @@
 # DragonScript OS: consola con comandos de Dragon Ball
 
-KI linea: byte[32]
+KI linea: byte[64]
 KI largo = 0
 KI ki = 5
 KI energia = 100
@@ -16,6 +16,16 @@ KI turno = 0
 KI duelo = RELLENO
 KI poder_goku = 0
 KI poder_vegeta = 0
+
+# Capsulas: hasta 8 archivos en memoria (se pierden al apagar)
+KI nombres: byte[64]
+KI textos: byte[448]
+KI hay_disco = RELLENO
+
+# Genkidama: datos compartidos, con un solo duenio por vez
+ESFERA genkidama: entero = 0
+ESFERA listos: entero = 0
+KI reuniendo = RELLENO
 
 # Tareas en segundo plano
 KI meditando = RELLENO
@@ -56,6 +66,214 @@ TECNICA es(comando: texto): logico {
     TRANSMITIR CANON
 }
 
+# Devuelve CANON si la linea empieza con el comando y un espacio
+TECNICA empieza(comando: texto): logico {
+    KI n = LARGO(comando)
+    SENSAR largo <= n + 1 {
+        TRANSMITIR RELLENO
+    }
+    KI i = 0
+    ENTRENAR i < n {
+        SENSAR linea[i] != LETRA(comando, i) {
+            TRANSMITIR RELLENO
+        }
+        i += 1
+    }
+    TRANSMITIR linea[n] == 32
+}
+
+# ------------------------------------------------------------ capsulas
+# Largo del nombre que empieza en la posicion p de la linea
+TECNICA largo_nombre(p: entero): entero {
+    KI n = 0
+    ENTRENAR p + n < largo FUSION linea[p + n] != 32 {
+        n += 1
+    }
+    TRANSMITIR n
+}
+
+# Posicion de la capsula con el nombre escrito en p, o -1
+TECNICA buscar(p: entero): entero {
+    KI n = largo_nombre(p)
+    RASTREAR c EN [0..7] {
+        KI igual = n > 0 FUSION n <= 8 FUSION nombres[c * 8] != 0
+        KI i = 0
+        ENTRENAR igual FUSION i < 8 {
+            KI letra: byte = 0
+            SENSAR i < n {
+                letra = linea[p + i]
+            }
+            igual = nombres[c * 8 + i] == letra
+            i += 1
+        }
+        SENSAR igual {
+            TRANSMITIR c
+        }
+    }
+    TRANSMITIR -1
+}
+
+# El disco guarda los 64 bytes de nombres y los 448 de textos
+ROSHI cargar_capsulas() {
+    hay_disco = DISCO_LEER()
+    SENSAR hay_disco {
+        RASTREAR i EN [0..63] {
+            nombres[i] = DISCO_BYTE(i)
+        }
+        RASTREAR i EN [0..447] {
+            textos[i] = DISCO_BYTE(64 + i)
+        }
+        SCOUTER "Capsulas cargadas del disco."
+    } ESQUIVAR {
+        SCOUTER "Sin disco: las capsulas se pierden al apagar."
+    }
+}
+
+ROSHI guardar_capsulas() {
+    SENSAR hay_disco {
+        RASTREAR i EN [0..63] {
+            DISCO_PONER(i, nombres[i])
+        }
+        RASTREAR i EN [0..447] {
+            DISCO_PONER(64 + i, textos[i])
+        }
+        SENSAR INVERTIR DISCO_GUARDAR() {
+            SCOUTER "No se pudo guardar en el disco."
+        }
+    }
+}
+
+ROSHI sellar(p: entero) {
+    KI n = largo_nombre(p)
+    KI c = buscar(p)
+    SENSAR c < 0 {
+        RASTREAR libre EN [0..7] {
+            SENSAR c < 0 FUSION nombres[libre * 8] == 0 {
+                c = libre
+            }
+        }
+    }
+    SENSAR n == 0 DESEO n > 8 {
+        SCOUTER "El nombre va de 1 a 8 letras."
+    } ESQUIVAR SENSAR c < 0 {
+        SCOUTER "No quedan capsulas libres."
+    } ESQUIVAR {
+        RASTREAR i EN [0..7] {
+            SENSAR i < n {
+                nombres[c * 8 + i] = linea[p + i]
+            } ESQUIVAR {
+                nombres[c * 8 + i] = 0
+            }
+        }
+        RASTREAR i EN [0..55] {
+            KI origen = p + n + 1 + i
+            SENSAR origen < largo {
+                textos[c * 56 + i] = linea[origen]
+            } ESQUIVAR {
+                textos[c * 56 + i] = 0
+            }
+        }
+        SCOUTER "Sellado con el Mafuba."
+        guardar_capsulas()
+    }
+}
+
+ROSHI abrir(p: entero) {
+    KI c = buscar(p)
+    SENSAR c < 0 {
+        SCOUTER "Esa capsula no existe."
+    } ESQUIVAR {
+        KI i = 0
+        ENTRENAR i < 56 FUSION textos[c * 56 + i] != 0 {
+            ESCRIBIR_LETRA(textos[c * 56 + i])
+            i += 1
+        }
+        ESCRIBIR_LETRA(10)
+    }
+}
+
+ROSHI hakai(p: entero) {
+    KI c = buscar(p)
+    SENSAR c < 0 {
+        SCOUTER "Esa capsula no existe."
+    } ESQUIVAR {
+        nombres[c * 8] = 0
+        SCOUTER "HAKAI! Capsula destruida."
+        guardar_capsulas()
+    }
+}
+
+ROSHI listar_capsulas() {
+    KI total = 0
+    RASTREAR c EN [0..7] {
+        SENSAR nombres[c * 8] != 0 {
+            total += 1
+            KI i = 0
+            ENTRENAR i < 8 FUSION nombres[c * 8 + i] != 0 {
+                ESCRIBIR_LETRA(nombres[c * 8 + i])
+                i += 1
+            }
+            ESCRIBIR_LETRA(10)
+        }
+    }
+    SENSAR total == 0 {
+        SCOUTER "No hay capsulas."
+    }
+}
+
+# ----------------------------------------------------------- genkidama
+# Tres clones suman energia a la misma ESFERA, de a uno por vez
+ROSHI aportar() {
+    GRAVEDAD 100 {
+        POSEER genkidama {
+            KI antes = genkidama
+            GRAVEDAD 1000000 {
+            }
+            genkidama = antes + 1
+        }
+    }
+    POSEER listos {
+        listos += 1
+    }
+}
+
+ROSHI lanzar_genkidama() {
+    SENSAR reuniendo {
+        SCOUTER "Todavia se esta juntando energia."
+    } ESQUIVAR {
+        reuniendo = CANON
+        POSEER genkidama {
+            genkidama = 0
+        }
+        POSEER listos {
+            listos = 0
+        }
+        CLON aportar()
+        CLON aportar()
+        CLON aportar()
+        SCOUTER "Tres clones juntan energia..."
+    }
+}
+
+ROSHI revisar_genkidama() {
+    KI terminados = 0
+    POSEER listos {
+        terminados = listos
+    }
+    SENSAR terminados == 3 {
+        reuniendo = RELLENO
+        KI total = 0
+        POSEER genkidama {
+            total = genkidama
+        }
+        ESCRIBIR_LETRA(10)
+        ESCRIBIR("GENKIDAMA lista! Energia: ")
+        ESCRIBIR_NUMERO(total)
+        ESCRIBIR_LETRA(10)
+        mostrar_prompt()
+    }
+}
+
 # ------------------------------------------------------------ comandos
 ROSHI ayuda() {
     SCOUTER "Lecciones del Maestro Roshi:"
@@ -73,6 +291,11 @@ ROSHI ayuda() {
     SCOUTER "  duelo       dos clones entrenan a la vez"
     SCOUTER "  poder       compara su poder"
     SCOUTER "  parar       termina el duelo"
+    SCOUTER "  genkidama   tres clones comparten una ESFERA"
+    SCOUTER "  sellar n t  guarda el texto t en la capsula n"
+    SCOUTER "  abrir n     muestra una capsula"
+    SCOUTER "  hakai n     destruye una capsula"
+    SCOUTER "  capsulas    lista las capsulas"
 }
 
 ROSHI medir() {
@@ -268,6 +491,9 @@ ROSHI avisar(mensaje: texto) {
 
 # Cada tarea avanza un paso por segundo y devuelve el control
 ROSHI avanzar_tareas() {
+    SENSAR reuniendo {
+        revisar_genkidama()
+    }
     SENSAR meditando FUSION INVERTIR en_batalla {
         energia += 5
         SENSAR energia >= 100 {
@@ -303,6 +529,16 @@ ROSHI ejecutar() {
         ESCRIBIR("Llevas ")
         ESCRIBIR_NUMERO(TICKS() / 100)
         SCOUTER " segundos en la Habitacion del Tiempo."
+    } ESQUIVAR SENSAR es("genkidama") {
+        lanzar_genkidama()
+    } ESQUIVAR SENSAR es("capsulas") {
+        listar_capsulas()
+    } ESQUIVAR SENSAR empieza("sellar") {
+        sellar(7)
+    } ESQUIVAR SENSAR empieza("abrir") {
+        abrir(6)
+    } ESQUIVAR SENSAR empieza("hakai") {
+        hakai(6)
     } ESQUIVAR SENSAR es("duelo") {
         SENSAR duelo {
             SCOUTER "El duelo ya esta en marcha."
@@ -342,6 +578,7 @@ ROSHI ejecutar() {
 # ------------------------------------------------------------- consola
 SCOUTER "DragonScript OS"
 SCOUTER "Escribi roshi para ver los comandos."
+cargar_capsulas()
 ESCRIBIR("goku> ")
 
 ENTRENAR CANON {
@@ -367,7 +604,7 @@ ENTRENAR CANON {
         }
     } ESQUIVAR {
         KI letra = tecla_a_letra(codigo)
-        SENSAR letra != 0 FUSION largo < 32 {
+        SENSAR letra != 0 FUSION largo < 64 {
             linea[largo] = letra
             largo += 1
             ESCRIBIR_LETRA(letra)

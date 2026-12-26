@@ -1,7 +1,7 @@
 """Revisa tipos y genera C a partir del AST."""
 from dragonscript import ast_nodes as ast
 
-from .frontend import Clon, Prohibido, analizar
+from .frontend import Clon, Poseer, Prohibido, analizar
 
 
 class ErrorCompilacion(Exception):
@@ -30,6 +30,10 @@ BUILTINS = {
     "LIMPIAR_PANTALLA": ([], "nada", False, False),
     "LARGO": (["texto"], "entero", False, False),
     "LETRA": (["texto", "entero"], "byte", False, False),
+    "DISCO_LEER": ([], "logico", False, True),
+    "DISCO_GUARDAR": ([], "logico", False, True),
+    "DISCO_BYTE": (["entero"], "byte", False, True),
+    "DISCO_PONER": (["entero", "byte"], "nada", False, True),
     "TECLA": ([], "entero", False, True),
     "TICKS": ([], "entero", False, True),
     "ESPERAR": ([], "nada", False, True),
@@ -48,6 +52,7 @@ class Generador:
         self.unsafe = 0
         self.current = None
         self.temp = 0
+        self.shared, self.held = set(), None
 
     def fail(self, message, node=None):
         raise ErrorCompilacion(message, getattr(node, "line", 0))
@@ -63,8 +68,8 @@ class Generador:
         self.fail(f"tipo no válido: {kind}", node)
 
     def check_name(self, name, node):
-        reserved = {"principal", "panico", "reservar", "indice", "indice_", "divisor"}
-        if name in reserved or name in BUILTINS or name.startswith(("scouter_", "nuevo_")):
+        reserved = {"principal", "panico", "reservar", "indice", "indice_", "divisor", "clonar", "poseer", "soltar"}
+        if name in reserved or name in BUILTINS or name.startswith(("scouter_", "nuevo_", "candado_")):
             self.fail(f"'{name}' es un nombre reservado del compilador", node)
 
     def declare(self, name, kind, node):
@@ -79,6 +84,8 @@ class Generador:
     def lookup(self, name, node):
         for scope in reversed(self.scopes):
             if name in scope:
+                if scope is self.scopes[0] and name in self.shared and self.held != name:
+                    self.fail(f"'{name}' es una ESFERA: usala dentro de POSEER {name} {{ }}", node)
                 return scope[name]
         self.fail(f"variable no definida: '{name}'", node)
 
@@ -133,6 +140,8 @@ class Generador:
                 self.fail(f"{kind} no tiene el campo '{n.member}'", n)
             return f"{obj}->ds_{n.member}", fields[n.member]
         if isinstance(n, ast.CreateExpression):
+            if self.held:
+                self.fail("dentro de POSEER no se puede ACTIVAR", n)
             if n.class_name not in self.classes:
                 self.fail(f"no existe la CAPSULA '{n.class_name}'", n)
             args = self.args(n.arguments, self.classes[n.class_name]["init"], n)
@@ -172,6 +181,9 @@ class Generador:
 
     def call(self, n):
         callee = n.callee
+        name_ = getattr(callee, "name", None)
+        if self.held and name_ not in BUILTINS and name_ not in INTS:
+            self.fail("dentro de POSEER no se puede llamar a otras técnicas", n)
         if isinstance(callee, ast.MemberAccess):
             obj, kind = self.expr(callee.obj)
             method = self.classes.get(kind, {}).get("methods", {}).get(callee.member)
@@ -216,6 +228,15 @@ class Generador:
         return code
 
     def stmt(self, s, top=False):
+        if isinstance(s, ast.KIDeclaration) and getattr(s, "shared", False):
+            if not top or (s.kind not in INTS and s.kind != "logico"):
+                self.fail("ESFERA va fuera de los bloques y con tipo numérico o logico", s)
+            s.shared = False
+            code = self.stmt(s, top=True)
+            s.shared = True
+            self.shared.add(s.name)
+            self.globals.append(f"static int ds_candado_{s.name};\n")
+            return code
         if isinstance(s, ast.KIDeclaration):
             value, kind = None, s.kind
             if s.value is not None:
@@ -273,7 +294,20 @@ class Generador:
             i, m = f"i{self.temp}", f"m{self.temp}"
             return (f"for (int64_t {i} = {a}, {m} = {b}; {i} <= {m}; {i}++) "
                     f"{{ int32_t ds_{s.var_name} = {i};\n{body}}}\n")
+        if isinstance(s, Poseer):
+            if s.name not in self.shared:
+                self.fail(f"'{s.name}' no es una ESFERA", s)
+            if self.held:
+                self.fail("no se puede POSEER dos ESFERA a la vez", s)
+            self.held = s.name
+            body = self.block(s.body)
+            self.held = None
+            barrier = '__asm__ volatile("" : : : "memory");\n'
+            return (f"ds_poseer(&ds_candado_{s.name});\n{barrier}{body}"
+                    f"{barrier}ds_soltar(&ds_candado_{s.name});\n")
         if isinstance(s, Clon):
+            if self.held:
+                self.fail("dentro de POSEER no se puede usar CLON", s)
             call = s.call
             name = (call.callee.name if isinstance(call, ast.TechniqueCall)
                     and isinstance(call.callee, ast.Identifier) else None)
@@ -288,6 +322,8 @@ class Generador:
             self.unsafe -= 1
             return code
         if isinstance(s, ast.ReturnStatement):
+            if self.held:
+                self.fail("no se puede TRANSMITIR dentro de POSEER", s)
             if self.current is None:
                 self.fail("TRANSMITIR solo va dentro de una técnica", s)
             if self.current == "nada":

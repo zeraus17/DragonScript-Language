@@ -28,6 +28,10 @@ const BUILTINS: &[(&str, &[&str], &str, bool)] = &[
     ("LIMPIAR_PANTALLA", &[], "nada", false),
     ("LARGO", &["texto"], "entero", false),
     ("LETRA", &["texto", "entero"], "byte", false),
+    ("DISCO_LEER", &[], "logico", false),
+    ("DISCO_GUARDAR", &[], "logico", false),
+    ("DISCO_BYTE", &["entero"], "byte", false),
+    ("DISCO_PONER", &["entero", "byte"], "nada", false),
     ("TECLA", &[], "entero", false),
     ("TICKS", &[], "entero", false),
     ("ESPERAR", &[], "nada", false),
@@ -38,7 +42,9 @@ const BUILTINS: &[(&str, &[&str], &str, bool)] = &[
     ("CORRER_DER", &["natural", "natural"], "natural", false),
 ];
 
-const SOLO_KERNEL: &[&str] = &["TECLA", "TICKS", "ESPERAR"];
+const SOLO_KERNEL: &[&str] = &[
+    "TECLA", "TICKS", "ESPERAR", "DISCO_LEER", "DISCO_GUARDAR", "DISCO_BYTE", "DISCO_PONER",
+];
 
 fn name(s: &str) -> Kind {
     Kind::Name(s.to_string())
@@ -80,6 +86,8 @@ pub struct Generador {
     unsafe_depth: usize,
     current: Option<Kind>,
     temp: usize,
+    shared: Vec<String>,
+    held: Option<String>,
 }
 
 impl Generador {
@@ -93,6 +101,8 @@ impl Generador {
             unsafe_depth: 0,
             current: None,
             temp: 0,
+            shared: Vec::new(),
+            held: None,
         }
     }
 
@@ -110,11 +120,12 @@ impl Generador {
     }
 
     fn check_name(&self, n: &str, line: usize) -> R<()> {
-        let reserved = ["principal", "panico", "reservar", "indice", "indice_", "divisor"];
+        let reserved = ["principal", "panico", "reservar", "indice", "indice_", "divisor", "clonar", "poseer", "soltar"];
         if reserved.contains(&n)
             || BUILTINS.iter().any(|b| b.0 == n)
             || n.starts_with("scouter_")
             || n.starts_with("nuevo_")
+            || n.starts_with("candado_")
         {
             return fail(line, format!("'{n}' es un nombre reservado del compilador"));
         }
@@ -175,8 +186,13 @@ impl Generador {
                 let escaped: String = s.bytes().map(|b| format!("\\{b:03o}")).collect();
                 (format!("\"{escaped}\""), name("texto"))
             }
-            E::Ident(n) => match self.scopes.iter().rev().find_map(|s| s.get(n)) {
-                Some(k) => (format!("ds_{n}"), k.clone()),
+            E::Ident(n) => match self.scopes.iter().enumerate().rev().find_map(|(i, s)| s.get(n).map(|k| (i, k))) {
+                Some((i, k)) => {
+                    if i == 0 && self.shared.contains(n) && self.held.as_ref() != Some(n) {
+                        return fail(line, format!("'{n}' es una ESFERA: usala dentro de POSEER {n} {{ }}"));
+                    }
+                    (format!("ds_{n}"), k.clone())
+                }
                 None => return fail(line, format!("variable no definida: '{n}'")),
             },
             E::Not(x) => (format!("(!{})", self.code(x, "logico")?), name("logico")),
@@ -211,6 +227,9 @@ impl Generador {
                 }
             }
             E::New(class, nodes) => {
+                if self.held.is_some() {
+                    return fail(line, "dentro de POSEER no se puede ACTIVAR");
+                }
                 let Some(init) = self.classes.get(class).map(|c| c.init.clone()) else {
                     return fail(line, format!("no existe la CAPSULA '{class}'"));
                 };
@@ -269,6 +288,11 @@ impl Generador {
     }
 
     fn call(&mut self, callee: &Expr, nodes: &[Expr], line: usize) -> R<(String, Kind)> {
+        let simple = matches!(&callee.node, E::Ident(f)
+            if BUILTINS.iter().any(|b| b.0 == f) || INTS.iter().any(|i| i.0 == f));
+        if self.held.is_some() && !simple {
+            return fail(line, "dentro de POSEER no se puede llamar a otras técnicas");
+        }
         if let E::Member(obj, method) = &callee.node {
             let (o, k) = self.expr(obj, None)?;
             let class = show(&k);
@@ -421,7 +445,33 @@ impl Generador {
                 let (i, m) = (format!("i{}", self.temp), format!("m{}", self.temp));
                 format!("for (int64_t {i} = {a}, {m} = {b}; {i} <= {m}; {i}++) {{ int32_t ds_{var} = {i};\n{body}}}\n")
             }
+            S::Sphere(ki, n) => {
+                let valid = matches!(&ki.node, S::Ki(_, Some(k), _) if int(k).is_some() || *k == name("logico"));
+                if !top || !valid {
+                    return fail(line, "ESFERA va fuera de los bloques y con tipo numérico o logico");
+                }
+                let code = self.stmt(ki, true)?;
+                self.shared.push(n.clone());
+                self.globals.push(format!("static int ds_candado_{n};\n"));
+                code
+            }
+            S::Own(n, body) => {
+                if !self.shared.contains(n) {
+                    return fail(line, format!("'{n}' no es una ESFERA"));
+                }
+                if self.held.is_some() {
+                    return fail(line, "no se puede POSEER dos ESFERA a la vez");
+                }
+                self.held = Some(n.clone());
+                let body = self.block(body)?;
+                self.held = None;
+                let barrier = "__asm__ volatile(\"\" : : : \"memory\");\n";
+                format!("ds_poseer(&ds_candado_{n});\n{barrier}{body}{barrier}ds_soltar(&ds_candado_{n});\n")
+            }
             S::Clone(call) => {
+                if self.held.is_some() {
+                    return fail(line, "dentro de POSEER no se puede usar CLON");
+                }
                 let target = match &call.node {
                     E::Call(callee, args) if args.is_empty() => match &callee.node {
                         E::Ident(f) => Some(f),
@@ -447,6 +497,9 @@ impl Generador {
                 out
             }
             S::Return(value) => {
+                if self.held.is_some() {
+                    return fail(line, "no se puede TRANSMITIR dentro de POSEER");
+                }
                 let Some(current) = self.current.clone() else {
                     return fail(line, "TRANSMITIR solo va dentro de una técnica");
                 };

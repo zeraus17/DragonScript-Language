@@ -166,6 +166,11 @@ impl Parser {
             Tok::Ident(s) if s == "CLON" && matches!(self.tokens[self.pos + 1].0, Tok::Ident(_)) => "CLON",
             _ => "",
         };
+        let word = match (self.tok(), self.tokens.get(self.pos + 1)) {
+            (Tok::Ident(s), Some((Tok::Ident(_), _))) if s == "ESFERA" => "ESFERA",
+            (Tok::Ident(s), Some((Tok::Ident(_), _))) if s == "POSEER" => "POSEER",
+            _ => word,
+        };
         let node = match word {
             "TECNICA" | "ROSHI" => S::Function(self.function()?),
             "CAPSULA" => S::Capsule(self.capsule()?),
@@ -173,6 +178,20 @@ impl Parser {
             "PROHIBIDO" => {
                 self.advance();
                 S::Unsafe(self.block()?)
+            }
+            "ESFERA" => {
+                self.advance();
+                let name = self.ident()?;
+                let kind = if self.eat(":") { Some(self.kind()?) } else { None };
+                let value = if self.eat("=") { Some(self.expr()?) } else { None };
+                self.end()?;
+                let ki = Stmt { line, node: S::Ki(name.clone(), kind, value) };
+                S::Sphere(Box::new(ki), name)
+            }
+            "POSEER" => {
+                self.advance();
+                let name = self.ident()?;
+                S::Own(name, self.block()?)
             }
             "CLON" => {
                 self.advance();

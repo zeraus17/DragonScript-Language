@@ -31,3 +31,5 @@ El runtime (arranque, pantalla y memoria) está en C y ensamblador.
 ## Consola
 `ESCRIBIR`, `ESCRIBIR_NUMERO`, `ESCRIBIR_LETRA`, `BORRAR_LETRA`, `LIMPIAR_PANTALLA`, `LARGO`, `LETRA`.
 El kernel ya lee el teclado (ver `kernel/kernel.ds`).
+
+Para arrancar con disco (las cápsulas se conservan): `sh jugar.sh`.

@@ -16,4 +16,7 @@ void ds_ESCRIBIR_NUMERO(int32_t n) { printf("%d", n); }
 void ds_ESCRIBIR_LETRA(uint8_t c) { putchar(c); }
 void ds_BORRAR_LETRA(void) { fputs("\b \b", stdout); }
 void ds_LIMPIAR_PANTALLA(void) { fputs("\033[2J\033[H", stdout); }
+/* En Linux hay una sola tarea: alcanza con marcar el candado. */
+void ds_poseer(int *c) { *c = 1; }
+void ds_soltar(int *c) { *c = 0; }
 int main(void) { ds_principal(); return 0; }

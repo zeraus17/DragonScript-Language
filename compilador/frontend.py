@@ -20,6 +20,13 @@ class Clon(ast.Node):
     line: int = 0
 
 
+@dataclass
+class Poseer(ast.Node):
+    name: str
+    body: ast.Block
+    line: int = 0
+
+
 class LexerSistema(Lexer):
     def _number(self, first, start_col):
         if first == "0" and self._peek() in "xX":
@@ -53,6 +60,15 @@ class ParserSistema(Parser):
             call = self._expression()
             self._end_statement()
             return Clon(call, tok.line)
+        if tok.type == T.IDENTIFIER and self._peek(1).type == T.IDENTIFIER:
+            if tok.lexeme == "ESFERA":
+                node = self._ki_declaration()
+                node.shared = True
+                return node
+            if tok.lexeme == "POSEER":
+                self._advance()
+                name = self._advance().lexeme
+                return Poseer(name, self._block(), tok.line)
         return super()._statement()
 
     def _ki_declaration(self):
