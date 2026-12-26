@@ -37,27 +37,6 @@ TECNICA tecla_a_letra(c: entero): byte {
     TRANSMITIR 0
 }
 
-# No espera: devuelve 0 si no hay ninguna tecla
-TECNICA sondear_tecla(): entero {
-    KI codigo = 0
-    PROHIBIDO {
-        SENSAR Y_BITS(natural(LEER_PUERTO(0x64)), 1) == 1 {
-            codigo = entero(LEER_PUERTO(0x60))
-        }
-    }
-    TRANSMITIR codigo
-}
-
-# Reloj de la computadora (solo cambia una vez por segundo)
-TECNICA leer_segundo(): entero {
-    KI s = 0
-    PROHIBIDO {
-        ESCRIBIR_PUERTO(0x70, 0)
-        s = entero(LEER_PUERTO(0x71))
-    }
-    TRANSMITIR s
-}
-
 TECNICA es(comando: texto): logico {
     SENSAR largo != LARGO(comando) {
         TRANSMITIR RELLENO
@@ -85,6 +64,7 @@ ROSHI ayuda() {
     SCOUTER "  meditar     tarea: recupera energia de fondo"
     SCOUTER "  radar       tarea: busca una esfera en 10 segundos"
     SCOUTER "  tareas      muestra las tareas activas"
+    SCOUTER "  tiempo      segundos en la Habitacion del Tiempo"
 }
 
 ROSHI medir() {
@@ -277,6 +257,10 @@ ROSHI ejecutar() {
     } ESQUIVAR SENSAR es("radar") {
         radar = 10
         SCOUTER "Radar encendido."
+    } ESQUIVAR SENSAR es("tiempo") {
+        ESCRIBIR("Llevas ")
+        ESCRIBIR_NUMERO(TICKS() / 100)
+        SCOUTER " segundos en la Habitacion del Tiempo."
     } ESQUIVAR SENSAR es("tareas") {
         listar_tareas()
     } ESQUIVAR SENSAR es("roshi") {
@@ -305,12 +289,16 @@ SCOUTER "Escribi roshi para ver los comandos."
 ESCRIBIR("goku> ")
 
 ENTRENAR CANON {
-    KI ahora = leer_segundo()
+    KI ahora = TICKS() / 100
     SENSAR ahora != ultimo_segundo {
         ultimo_segundo = ahora
         avanzar_tareas()
     }
-    KI codigo = sondear_tecla()
+    KI codigo = TECLA()
+    SENSAR codigo == 0 {
+        # Nada que hacer: el procesador descansa hasta la proxima interrupcion
+        ESPERAR()
+    }
     SENSAR codigo == 0x1C {
         ESCRIBIR_LETRA(10)
         ejecutar()

@@ -100,5 +100,6 @@ void *memcpy(void *d, const void *s, size_t n) {
 
 void kmain(void) {
     for (int i = 0; i < 80 * 25; i++) VGA[i] = 0x0720;
+    ds_iniciar_interrupciones();
     ds_principal();
 }

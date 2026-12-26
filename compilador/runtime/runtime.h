@@ -38,6 +38,10 @@ static inline uint32_t ds_CORRER_IZQ(uint32_t a, uint32_t b) { return b < 32 ? a
 static inline uint32_t ds_CORRER_DER(uint32_t a, uint32_t b) { return b < 32 ? a >> b : 0; }
 
 #ifdef __i386__
+void ds_iniciar_interrupciones(void);
+int32_t ds_TECLA(void);
+int32_t ds_TICKS(void);
+void ds_ESPERAR(void);
 static inline uint8_t ds_LEER_BYTE(uint32_t d) { return *(volatile uint8_t *)d; }
 static inline void ds_ESCRIBIR_BYTE(uint32_t d, uint8_t v) { *(volatile uint8_t *)d = v; }
 static inline uint16_t ds_LEER_CORTO(uint32_t d) { return *(volatile uint16_t *)d; }

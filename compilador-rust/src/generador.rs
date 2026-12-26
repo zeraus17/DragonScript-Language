@@ -28,12 +28,17 @@ const BUILTINS: &[(&str, &[&str], &str, bool)] = &[
     ("LIMPIAR_PANTALLA", &[], "nada", false),
     ("LARGO", &["texto"], "entero", false),
     ("LETRA", &["texto", "entero"], "byte", false),
+    ("TECLA", &[], "entero", false),
+    ("TICKS", &[], "entero", false),
+    ("ESPERAR", &[], "nada", false),
     ("Y_BITS", &["natural", "natural"], "natural", false),
     ("O_BITS", &["natural", "natural"], "natural", false),
     ("XOR_BITS", &["natural", "natural"], "natural", false),
     ("CORRER_IZQ", &["natural", "natural"], "natural", false),
     ("CORRER_DER", &["natural", "natural"], "natural", false),
 ];
+
+const SOLO_KERNEL: &[&str] = &["TECLA", "TICKS", "ESPERAR"];
 
 fn name(s: &str) -> Kind {
     Kind::Name(s.to_string())
@@ -292,7 +297,7 @@ impl Generador {
             if *hardware && self.unsafe_depth == 0 {
                 return fail(line, format!("{f} solo se puede usar dentro de PROHIBIDO {{ }}"));
             }
-            if *hardware && !self.kernel {
+            if (*hardware || SOLO_KERNEL.contains(&f.as_str())) && !self.kernel {
                 return fail(line, format!("{f} solo existe con --destino kernel"));
             }
             let kinds: Vec<Kind> = params.iter().map(|p| name(p)).collect();
