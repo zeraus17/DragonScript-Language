@@ -2,7 +2,7 @@
    en su primer sector, para no tocar nunca un disco ajeno. */
 #include "runtime.h"
 
-static uint8_t datos[2048];    /* sectores 1 a 4 */
+static uint8_t datos[8192];    /* sectores 1 a 16 */
 
 static uint16_t leer16(void) {
     uint16_t v;
@@ -57,7 +57,7 @@ static int es_dragon(void) {
 
 int ds_DISCO_LEER(void) {
     if (!es_dragon()) return 0;
-    for (int s = 0; s < 4; s++)
+    for (int s = 0; s < 16; s++)
         if (!leer_sector(1 + s, datos + s * 512)) return 0;
     return 1;
 }
@@ -72,10 +72,10 @@ static int escribir_sector(uint32_t sector, const uint8_t *b) {
 
 int ds_DISCO_GUARDAR(void) {
     if (!es_dragon()) return 0;
-    for (int s = 0; s < 4; s++)
+    for (int s = 0; s < 16; s++)
         if (!escribir_sector(1 + s, datos + s * 512)) return 0;
     return 1;
 }
 
-uint8_t ds_DISCO_BYTE(int32_t i) { return datos[ds_indice(i, 2048)]; }
-void ds_DISCO_PONER(int32_t i, uint8_t v) { datos[ds_indice(i, 2048)] = v; }
+uint8_t ds_DISCO_BYTE(int32_t i) { return datos[ds_indice(i, 8192)]; }
+void ds_DISCO_PONER(int32_t i, uint8_t v) { datos[ds_indice(i, 8192)] = v; }

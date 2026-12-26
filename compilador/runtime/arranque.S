@@ -6,7 +6,7 @@
 .long -(0x1BADB002)
 .section .bss
 .align 16
-pila: .skip 16384
+pila: .skip 131072
 pila_fin:
 .section .text
 .global _start

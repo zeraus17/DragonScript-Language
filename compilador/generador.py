@@ -50,6 +50,8 @@ BUILTINS = {
     "MOUSE_X": ([], "entero", False, True),
     "MOUSE_Y": ([], "entero", False, True),
     "BOTON_MOUSE": ([], "logico", False, True),
+    "PROGRAMA_PONER": (["entero", "byte"], "nada", False, True),
+    "INTERPRETAR": (["entero"], "nada", False, True),
     "TECLA": ([], "entero", False, True),
     "TICKS": ([], "entero", False, True),
     "ESPERAR": ([], "nada", False, True),

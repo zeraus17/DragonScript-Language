@@ -2,6 +2,8 @@
 
 KI linea: byte[64]
 KI largo = 0
+KI shift = RELLENO
+KI bloqueo = RELLENO
 KI ki = 5
 KI energia = 100
 KI esferas = 0
@@ -19,8 +21,8 @@ KI poder_vegeta = 0
 
 # Capsulas: hasta 8 archivos en memoria (se pierden al apagar)
 KI nombres: byte[64]
-KI textos: byte[1792]     # 8 capsulas de 224 letras
-KI borrador: byte[224]    # lo que se esta escribiendo en el editor
+KI textos: byte[7680]     # 8 capsulas de 960 letras
+KI borrador: byte[960]    # lo que se esta escribiendo en el editor
 KI largo_borrador = 0
 KI editando = -1
 KI modificado = RELLENO
@@ -38,23 +40,62 @@ KI radar = 0
 KI ultimo_segundo = 0
 
 # ------------------------------------------------------------- teclado
+# Distribucion latinoamericana: normal y con Shift
+TECNICA par(normal: texto, con_shift: texto, i: entero): byte {
+    SENSAR shift {
+        TRANSMITIR LETRA(con_shift, i)
+    }
+    TRANSMITIR LETRA(normal, i)
+}
+
+# Mayusculas con Shift o con Bloq Mayus
+TECNICA alfa(c: byte): byte {
+    SENSAR shift != bloqueo {
+        TRANSMITIR byte(entero(c) - 32)
+    }
+    TRANSMITIR c
+}
+
 TECNICA tecla_a_letra(c: entero): byte {
-    SENSAR c >= 0x02 FUSION c <= 0x0B {
-        TRANSMITIR LETRA("1234567890", c - 0x02)
+    SENSAR c >= 0x02 FUSION c <= 0x0C {
+        TRANSMITIR par("1234567890'", "!\"#$%&/()=?", c - 0x02)
     }
     SENSAR c >= 0x10 FUSION c <= 0x19 {
-        TRANSMITIR LETRA("qwertyuiop", c - 0x10)
+        TRANSMITIR alfa(LETRA("qwertyuiop", c - 0x10))
     }
     SENSAR c >= 0x1E FUSION c <= 0x26 {
-        TRANSMITIR LETRA("asdfghjkl", c - 0x1E)
+        TRANSMITIR alfa(LETRA("asdfghjkl", c - 0x1E))
     }
     SENSAR c >= 0x2C FUSION c <= 0x32 {
-        TRANSMITIR LETRA("zxcvbnm", c - 0x2C)
+        TRANSMITIR alfa(LETRA("zxcvbnm", c - 0x2C))
+    }
+    SENSAR c >= 0x33 FUSION c <= 0x35 {
+        TRANSMITIR par(",.-", ";:_", c - 0x33)
+    }
+    SENSAR c == 0x1B {
+        TRANSMITIR par("+", "*", 0)
+    }
+    SENSAR c == 0x28 {
+        TRANSMITIR par("{", "[", 0)
+    }
+    SENSAR c == 0x2B {
+        TRANSMITIR par("}", "]", 0)
+    }
+    SENSAR c == 0x56 {
+        TRANSMITIR par("<", ">", 0)
     }
     SENSAR c == 0x39 {
         TRANSMITIR 32
     }
     TRANSMITIR 0
+}
+
+# Los comandos funcionan igual en mayusculas
+TECNICA minuscula(c: byte): byte {
+    SENSAR c >= 65 FUSION c <= 90 {
+        TRANSMITIR byte(entero(c) + 32)
+    }
+    TRANSMITIR c
 }
 
 TECNICA es(comando: texto): logico {
@@ -63,7 +104,7 @@ TECNICA es(comando: texto): logico {
     }
     KI i = 0
     ENTRENAR i < largo {
-        SENSAR linea[i] != LETRA(comando, i) {
+        SENSAR minuscula(linea[i]) != LETRA(comando, i) {
             TRANSMITIR RELLENO
         }
         i += 1
@@ -79,7 +120,7 @@ TECNICA empieza(comando: texto): logico {
     }
     KI i = 0
     ENTRENAR i < n {
-        SENSAR linea[i] != LETRA(comando, i) {
+        SENSAR minuscula(linea[i]) != LETRA(comando, i) {
             TRANSMITIR RELLENO
         }
         i += 1
@@ -123,7 +164,10 @@ TECNICA lugar_en_disco(c: entero, i: entero): entero {
     SENSAR i < 56 {
         TRANSMITIR 64 + c * 56 + i
     }
-    TRANSMITIR 512 + c * 168 + i - 56
+    SENSAR i < 224 {
+        TRANSMITIR 512 + c * 168 + i - 56
+    }
+    TRANSMITIR 2048 + c * 736 + i - 224
 }
 
 ROSHI cargar_capsulas() {
@@ -133,8 +177,8 @@ ROSHI cargar_capsulas() {
             nombres[i] = DISCO_BYTE(i)
         }
         RASTREAR c EN [0..7] {
-            RASTREAR i EN [0..223] {
-                textos[c * 224 + i] = DISCO_BYTE(lugar_en_disco(c, i))
+            RASTREAR i EN [0..959] {
+                textos[c * 960 + i] = DISCO_BYTE(lugar_en_disco(c, i))
             }
         }
         SCOUTER "Capsulas cargadas del disco."
@@ -149,8 +193,8 @@ ROSHI guardar_capsulas() {
             DISCO_PONER(i, nombres[i])
         }
         RASTREAR c EN [0..7] {
-            RASTREAR i EN [0..223] {
-                DISCO_PONER(lugar_en_disco(c, i), textos[c * 224 + i])
+            RASTREAR i EN [0..959] {
+                DISCO_PONER(lugar_en_disco(c, i), textos[c * 960 + i])
             }
         }
         SENSAR INVERTIR DISCO_GUARDAR() {
@@ -186,8 +230,8 @@ TECNICA preparar(p: entero): entero {
             nombres[c * 8 + i] = 0
         }
     }
-    RASTREAR i EN [0..223] {
-        textos[c * 224 + i] = 0
+    RASTREAR i EN [0..959] {
+        textos[c * 960 + i] = 0
     }
     TRANSMITIR c
 }
@@ -196,12 +240,12 @@ ROSHI sellar(p: entero) {
     KI n = largo_nombre(p)
     KI c = preparar(p)
     SENSAR c >= 0 {
-        RASTREAR i EN [0..223] {
+        RASTREAR i EN [0..959] {
             KI origen = p + n + 1 + i
             SENSAR origen < largo {
-                textos[c * 224 + i] = linea[origen]
+                textos[c * 960 + i] = linea[origen]
             } ESQUIVAR {
-                textos[c * 224 + i] = 0
+                textos[c * 960 + i] = 0
             }
         }
         SCOUTER "Sellado con el Mafuba."
@@ -215,8 +259,8 @@ ROSHI abrir(p: entero) {
         SCOUTER "Esa capsula no existe."
     } ESQUIVAR {
         KI i = 0
-        ENTRENAR i < 224 FUSION textos[c * 224 + i] != 0 {
-            ESCRIBIR_LETRA(textos[c * 224 + i])
+        ENTRENAR i < 960 FUSION textos[c * 960 + i] != 0 {
+            ESCRIBIR_LETRA(textos[c * 960 + i])
             i += 1
         }
         ESCRIBIR_LETRA(10)
@@ -331,6 +375,7 @@ ROSHI ayuda() {
     SCOUTER "  hakai n     destruye una capsula"
     SCOUTER "  bulma n     abre el editor de una capsula"
     SCOUTER "  invocar n   ejecuta los comandos de una capsula"
+    SCOUTER "  kaioken n   ejecuta DragonScript (Esc lo corta)"
     SCOUTER "  capsulas    lista las capsulas"
 }
 
@@ -583,6 +628,13 @@ ROSHI ejecutar() {
         } ESQUIVAR {
             SCOUTER "El editor necesita el escritorio."
         }
+    } ESQUIVAR SENSAR empieza("kaioken") {
+        KI c = buscar(8)
+        SENSAR c < 0 {
+            SCOUTER "Esa capsula no existe."
+        } ESQUIVAR {
+            kaioken(c)
+        }
     } ESQUIVAR SENSAR empieza("invocar") {
         KI c = buscar(8)
         SENSAR c < 0 {
@@ -784,8 +836,8 @@ ROSHI dibujar_capsulas() {
         KI i = 0
         KI columna = 0
         KI fila = 0
-        ENTRENAR i < 224 FUSION fila < 3 FUSION textos[elegida * 224 + i] != 0 {
-            KI letra = textos[elegida * 224 + i]
+        ENTRENAR i < 960 FUSION fila < 3 FUSION textos[elegida * 960 + i] != 0 {
+            KI letra = textos[elegida * 960 + i]
             letra_en_hoja(x, y + 154, letra, columna, fila)
             columna += 1
             SENSAR letra == 10 DESEO columna == 29 {
@@ -814,11 +866,26 @@ ROSHI dibujar_editor() {
         SENSAR modificado {
             TEXTO_EN(vx[3] + 140 + n * 8, vy[3] + 1, "*", 0x101018)
         }
+        KI total = 0
+        KI ancho = 0
+        RASTREAR j EN [0..largo_borrador - 1] {
+            ancho += 1
+            SENSAR borrador[j] == 10 DESEO ancho == 56 {
+                ancho = 0
+                total += 1
+            }
+        }
+        KI salteadas = 0
+        SENSAR total > 13 {
+            salteadas = total - 13
+        }
         KI i = 0
         KI columna = 0
-        KI fila = 0
+        KI fila = 0 - salteadas
         ENTRENAR i < largo_borrador FUSION fila < 14 {
-            letra_en_hoja(x, y, borrador[i], columna, fila)
+            SENSAR fila >= 0 {
+                letra_en_hoja(x, y, borrador[i], columna, fila)
+            }
             columna += 1
             SENSAR borrador[i] == 10 DESEO columna == 56 {
                 columna = 0
@@ -831,6 +898,7 @@ ROSHI dibujar_editor() {
         }
         boton_ventana(3, 0, 252, "Guardar")
         boton_ventana(3, 1, 252, "Invocar")
+        boton_ventana(3, 2, 252, "Kaioken")
     }
 }
 
@@ -931,8 +999,8 @@ ROSHI clic_en_botones() {
 ROSHI editar(c: entero) {
     editando = c
     largo_borrador = 0
-    ENTRENAR largo_borrador < 224 FUSION textos[c * 224 + largo_borrador] != 0 {
-        borrador[largo_borrador] = textos[c * 224 + largo_borrador]
+    ENTRENAR largo_borrador < 960 FUSION textos[c * 960 + largo_borrador] != 0 {
+        borrador[largo_borrador] = textos[c * 960 + largo_borrador]
         largo_borrador += 1
     }
     modificado = RELLENO
@@ -941,11 +1009,11 @@ ROSHI editar(c: entero) {
 
 ROSHI guardar_borrador() {
     SENSAR editando >= 0 {
-        RASTREAR i EN [0..223] {
+        RASTREAR i EN [0..959] {
             SENSAR i < largo_borrador {
-                textos[editando * 224 + i] = borrador[i]
+                textos[editando * 960 + i] = borrador[i]
             } ESQUIVAR {
-                textos[editando * 224 + i] = 0
+                textos[editando * 960 + i] = 0
             }
         }
         modificado = RELLENO
@@ -965,7 +1033,7 @@ ROSHI tecla_en_editor(codigo: entero) {
             largo_borrador -= 1
             modificado = CANON
             sucio = CANON
-        } ESQUIVAR SENSAR letra != 0 FUSION largo_borrador < 224 {
+        } ESQUIVAR SENSAR letra != 0 FUSION largo_borrador < 960 {
             borrador[largo_borrador] = letra
             largo_borrador += 1
             modificado = CANON
@@ -980,14 +1048,14 @@ ROSHI invocar_capsula(c: entero) {
         SCOUTER "Una capsula no puede invocar a otra."
     } ESQUIVAR {
         corriendo = CANON
-        KI programa: byte[224]
-        RASTREAR i EN [0..223] {
-            programa[i] = textos[c * 224 + i]
+        KI programa: byte[960]
+        RASTREAR i EN [0..959] {
+            programa[i] = textos[c * 960 + i]
         }
         KI i = 0
-        ENTRENAR i < 224 FUSION programa[i] != 0 {
+        ENTRENAR i < 960 FUSION programa[i] != 0 {
             KI veces = 0
-            ENTRENAR i < 224 FUSION programa[i] >= 48 FUSION programa[i] <= 57 {
+            ENTRENAR i < 960 FUSION programa[i] >= 48 FUSION programa[i] <= 57 {
                 veces = veces * 10 + entero(programa[i]) - 48
                 i += 1
                 SENSAR veces > 20 {
@@ -997,15 +1065,15 @@ ROSHI invocar_capsula(c: entero) {
             SENSAR veces == 0 {
                 veces = 1
             }
-            ENTRENAR i < 224 FUSION programa[i] == 32 {
+            ENTRENAR i < 960 FUSION programa[i] == 32 {
                 i += 1
             }
             KI inicio = i
-            ENTRENAR i < 224 FUSION programa[i] != 0 FUSION programa[i] != 10 {
+            ENTRENAR i < 960 FUSION programa[i] != 0 FUSION programa[i] != 10 {
                 i += 1
             }
             KI fin = i
-            SENSAR i < 224 FUSION programa[i] == 10 {
+            SENSAR i < 960 FUSION programa[i] == 10 {
                 i += 1
             }
             GRAVEDAD veces {
@@ -1028,6 +1096,28 @@ ROSHI invocar_capsula(c: entero) {
         }
         corriendo = RELLENO
     }
+}
+
+# Ejecuta el texto de la capsula como codigo DragonScript
+ROSHI kaioken(c: entero) {
+    KI n = 0
+    ENTRENAR n < 960 FUSION textos[c * 960 + n] != 0 {
+        PROGRAMA_PONER(n, textos[c * 960 + n])
+        n += 1
+    }
+    INTERPRETAR(n)
+    shift = RELLENO
+}
+
+ROSHI kaioken_desde_boton(c: entero) {
+    subir(0)
+    ENTRENAR largo > 0 {
+        BORRAR_LETRA()
+        largo -= 1
+    }
+    SCOUTER "kaioken"
+    kaioken(c)
+    ESCRIBIR("goku> ")
 }
 
 # Invocar desde un boton: se ve en la terminal como si se hubiera escrito
@@ -1070,6 +1160,9 @@ ROSHI clic_en_editor(x: entero, y: entero) {
         } ESQUIVAR SENSAR x >= 130 FUSION x < 232 {
             guardar_borrador()
             correr(editando)
+        } ESQUIVAR SENSAR x >= 252 FUSION x < 354 {
+            guardar_borrador()
+            kaioken_desde_boton(editando)
         }
     }
 }
@@ -1181,7 +1274,13 @@ ENTRENAR CANON {
         # Nada que hacer: el procesador descansa hasta la proxima interrupcion
         ESPERAR()
     }
-    SENSAR grafico FUSION orden[3] == 3 FUSION abierta[3] {
+    SENSAR codigo == 0x2A DESEO codigo == 0x36 {
+        shift = CANON
+    } ESQUIVAR SENSAR codigo == 0xAA DESEO codigo == 0xB6 {
+        shift = RELLENO
+    } ESQUIVAR SENSAR codigo == 0x3A {
+        bloqueo = INVERTIR bloqueo
+    } ESQUIVAR SENSAR grafico FUSION orden[3] == 3 FUSION abierta[3] {
         tecla_en_editor(codigo)
     } ESQUIVAR SENSAR codigo == 0x1C {
         ESCRIBIR_LETRA(10)

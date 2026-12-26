@@ -41,6 +41,8 @@ static inline uint32_t ds_CORRER_DER(uint32_t a, uint32_t b) { return b < 32 ? a
 
 #ifdef __i386__
 void ds_iniciar_interrupciones(void);
+void ds_PROGRAMA_PONER(int32_t i, uint8_t c);
+void ds_INTERPRETAR(int32_t n);
 void ds_byte_mouse(uint8_t b);
 void ds_consola_a_memoria(void);
 void ds_panico_grafico(const char *m);

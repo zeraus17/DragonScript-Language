@@ -22,7 +22,7 @@ def compilar(source, output, target="linux"):
             cmd += ["-m32", "-ffreestanding", "-fno-pie", "-no-pie", "-fno-stack-protector",
                     "-fno-tree-loop-distribute-patterns", "-mgeneral-regs-only", "-nostdlib",
                     "-Wl,--build-id=none", "-T", str(RUNTIME / "enlazado.ld"),
-                    str(RUNTIME / "arranque.S"), str(RUNTIME / "kernel.c"), str(RUNTIME / "interrupciones.c"), str(RUNTIME / "disco.c"), str(RUNTIME / "graficos.c")]
+                    str(RUNTIME / "arranque.S"), str(RUNTIME / "kernel.c"), str(RUNTIME / "interrupciones.c"), str(RUNTIME / "disco.c"), str(RUNTIME / "graficos.c"), str(RUNTIME / "interprete.c")]
         else:
             cmd += [str(RUNTIME / "linux.c")]
         subprocess.run(cmd + ["-o", str(output)], check=True)

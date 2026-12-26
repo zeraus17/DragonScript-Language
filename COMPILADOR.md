@@ -33,3 +33,5 @@ El runtime (arranque, pantalla y memoria) está en C y ensamblador.
 El kernel ya lee el teclado (ver `kernel/kernel.ds`).
 
 Para arrancar con disco (las cápsulas se conservan): `sh jugar.sh`.
+
+Dentro del sistema, `bulma nombre` abre el editor y `kaioken nombre` ejecuta DragonScript (un subconjunto, en `compilador/runtime/interprete.c`).
