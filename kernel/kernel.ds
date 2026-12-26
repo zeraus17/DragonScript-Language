@@ -578,10 +578,70 @@ ROSHI ejecutar() {
 # ------------------------------------------------------------ escritorio
 KI grafico = RELLENO
 
-ROSHI ventana(x: entero, y: entero, ancho: entero, alto: entero, titulo: texto) {
-    RECTANGULO(x - 2, y - 2, ancho + 4, alto + 24, 0xF28C28)
+# Ventanas: 0 Terminal, 1 Scouter, 2 Capsulas
+KI vx: entero[3]
+KI vy: entero[3]
+KI abierta: logico[3]
+KI orden: entero[3]
+KI arrastrada = -1
+KI agarre_x = 0
+KI agarre_y = 0
+KI elegida = -1
+KI sucio = RELLENO
+
+ROSHI iniciar_ventanas() {
+    vx[0] = 10
+    vy[0] = 40
+    vx[1] = 670
+    vy[1] = 40
+    vx[2] = 280
+    vy[2] = 130
+    abierta[0] = CANON
+    abierta[1] = CANON
+    orden[0] = 2
+    orden[1] = 1
+    orden[2] = 0
+}
+
+TECNICA ancho_de(n: entero): entero {
+    SENSAR n == 0 {
+        TRANSMITIR 640
+    }
+    SENSAR n == 1 {
+        TRANSMITIR 120
+    }
+    TRANSMITIR 248
+}
+
+TECNICA alto_de(n: entero): entero {
+    SENSAR n == 2 {
+        TRANSMITIR 210
+    }
+    TRANSMITIR 400
+}
+
+# La pone por delante de las demas
+ROSHI subir(n: entero) {
+    KI j = 0
+    RASTREAR i EN [0..2] {
+        SENSAR orden[i] != n {
+            orden[j] = orden[i]
+            j += 1
+        }
+    }
+    orden[2] = n
+    abierta[n] = CANON
+}
+
+ROSHI marco(n: entero, titulo: texto) {
+    KI x = vx[n]
+    KI y = vy[n]
+    KI ancho = ancho_de(n)
+    RECTANGULO(x - 2, y - 2, ancho + 4, alto_de(n) + 24, 0xF28C28)
     TEXTO_EN(x + 6, y + 1, titulo, 0x101018)
-    RECTANGULO(x, y + 20, ancho, alto, 0x101018)
+    RECTANGULO(x, y + 20, ancho, alto_de(n), 0x101018)
+    RECTANGULO(x + ancho - 18, y + 1, 16, 16, 0xA02020)
+    TEXTO_EN(x + ancho - 14, y + 1, "x", 0xFFFFFF)
 }
 
 ROSHI boton(columna: entero, fila: entero, nombre: texto) {
@@ -593,41 +653,83 @@ ROSHI boton(columna: entero, fila: entero, nombre: texto) {
 }
 
 ROSHI dato(y: entero, nombre: texto, valor: entero) {
-    TEXTO_EN(676, y, nombre, 0x9FB4E0)
-    NUMERO_EN(676, y + 16, valor, 0xFFFFFF)
+    TEXTO_EN(vx[1] + 6, vy[1] + y, nombre, 0x9FB4E0)
+    NUMERO_EN(vx[1] + 6, vy[1] + y + 16, valor, 0xFFFFFF)
 }
 
 ROSHI dibujar_terminal() {
-    ventana(10, 40, 640, 400, "Terminal")
+    marco(0, "Terminal")
+    KI x = vx[0]
+    KI y = vy[0] + 20
     RASTREAR f EN [0..24] {
         RASTREAR c EN [0..79] {
             KI letra = CELDA(f * 80 + c)
             SENSAR letra != 32 FUSION letra != 0 {
-                LETRA_EN(10 + c * 8, 60 + f * 16, letra, 0x55FF55)
+                LETRA_EN(x + c * 8, y + f * 16, letra, 0x55FF55)
             }
         }
     }
     KI p = POSICION_CURSOR()
-    RECTANGULO(10 + (p % 80) * 8, 60 + (p / 80) * 16 + 13, 8, 2, 0xFFFFFF)
+    RECTANGULO(x + (p % 80) * 8, y + (p / 80) * 16 + 13, 8, 2, 0xFFFFFF)
+}
+
+ROSHI dibujar_scouter() {
+    marco(1, "Scouter")
+    dato(28, "Ki", ki)
+    dato(68, "Energia", energia)
+    dato(108, "Esferas", esferas)
+    dato(148, "Goku", poder_goku)
+    dato(188, "Vegeta", poder_vegeta)
+    SENSAR en_batalla {
+        dato(250, "Tu vida", vida)
+        dato(290, "Su vida", vida_vegeta)
+    }
+}
+
+ROSHI dibujar_capsulas() {
+    marco(2, "Capsulas")
+    KI x = vx[2] + 8
+    KI y = vy[2] + 24
+    RASTREAR c EN [0..7] {
+        SENSAR elegida == c {
+            RECTANGULO(vx[2], y + c * 18, 248, 18, 0x1C3F8F)
+        }
+        SENSAR nombres[c * 8] != 0 {
+            KI i = 0
+            ENTRENAR i < 8 FUSION nombres[c * 8 + i] != 0 {
+                LETRA_EN(x + i * 8, y + c * 18 + 1, nombres[c * 8 + i], 0xFFFFFF)
+                i += 1
+            }
+        } ESQUIVAR {
+            TEXTO_EN(x, y + c * 18 + 1, "-", 0x506080)
+        }
+    }
+    RECTANGULO(vx[2], y + 147, 248, 2, 0xF28C28)
+    SENSAR elegida >= 0 FUSION nombres[elegida * 8] != 0 {
+        KI i = 0
+        ENTRENAR i < 56 FUSION textos[elegida * 56 + i] != 0 {
+            LETRA_EN(x + (i % 29) * 8, y + 154 + (i / 29) * 16, textos[elegida * 56 + i], 0x55FF55)
+            i += 1
+        }
+    }
+}
+
+ROSHI item_barra(n: entero, nombre: texto) {
+    SENSAR abierta[n] {
+        RECTANGULO(140 + n * 100, 3, 92, 22, 0x1C3F8F)
+    }
+    TEXTO_EN(146 + n * 100, 6, nombre, 0xFFFFFF)
 }
 
 ROSHI dibujar_escritorio() {
     RECTANGULO(0, 0, 800, 600, 0x14285A)
     RECTANGULO(0, 0, 800, 28, 0x0A1433)
     TEXTO_EN(10, 6, "DragonScript OS", 0xF28C28)
+    item_barra(0, "Terminal")
+    item_barra(1, "Scouter")
+    item_barra(2, "Capsulas")
     TEXTO_EN(640, 6, "Tiempo:", 0x9FB4E0)
     NUMERO_EN(704, 6, TICKS() / 100, 0xFFFFFF)
-    dibujar_terminal()
-    ventana(670, 40, 120, 400, "Scouter")
-    dato(68, "Ki", ki)
-    dato(108, "Energia", energia)
-    dato(148, "Esferas", esferas)
-    dato(188, "Goku", poder_goku)
-    dato(228, "Vegeta", poder_vegeta)
-    SENSAR en_batalla {
-        dato(290, "Tu vida", vida)
-        dato(330, "Su vida", vida_vegeta)
-    }
     boton(0, 0, "roshi")
     boton(1, 0, "entrenar")
     boton(2, 0, "senzu")
@@ -636,6 +738,19 @@ ROSHI dibujar_escritorio() {
     boton(1, 1, "parar")
     boton(2, 1, "genkidama")
     boton(3, 1, "capsulas")
+    # Las ventanas van encima, de atras hacia adelante
+    RASTREAR i EN [0..2] {
+        KI n = orden[i]
+        SENSAR abierta[n] {
+            SENSAR n == 0 {
+                dibujar_terminal()
+            } ESQUIVAR SENSAR n == 1 {
+                dibujar_scouter()
+            } ESQUIVAR {
+                dibujar_capsulas()
+            }
+        }
+    }
 }
 
 # Un clic equivale a escribir el comando
@@ -657,7 +772,7 @@ ROSHI pulsar(comando: texto) {
     ESCRIBIR("goku> ")
 }
 
-ROSHI atender_clic() {
+ROSHI clic_en_botones() {
     KI x = CLIC_X()
     KI y = CLIC_Y()
     KI columna = (x - 8) / 198
@@ -665,6 +780,9 @@ ROSHI atender_clic() {
     SENSAR x >= 8 FUSION y >= 488 FUSION columna < 4 FUSION fila < 2 {
         SENSAR (x - 8) % 198 < 190 FUSION (y - 488) % 52 < 40 {
             KI n = fila * 4 + columna
+            SENSAR n < 7 {
+                subir(0)
+            }
             SENSAR n == 0 {
                 pulsar("roshi")
             } ESQUIVAR SENSAR n == 1 {
@@ -680,14 +798,86 @@ ROSHI atender_clic() {
             } ESQUIVAR SENSAR n == 6 {
                 pulsar("genkidama")
             } ESQUIVAR {
-                pulsar("capsulas")
+                subir(2)
             }
+        }
+    }
+}
+
+# Ventana visible bajo el puntero, empezando por la de adelante; -1 si no hay
+TECNICA ventana_en(x: entero, y: entero): entero {
+    KI hallada = -1
+    RASTREAR i EN [0..2] {
+        KI n = orden[i]
+        SENSAR abierta[n] FUSION x >= vx[n] - 2 FUSION x < vx[n] + ancho_de(n) + 2 {
+            SENSAR y >= vy[n] - 2 FUSION y < vy[n] + alto_de(n) + 22 {
+                hallada = n
+            }
+        }
+    }
+    TRANSMITIR hallada
+}
+
+ROSHI atender_clic() {
+    KI x = CLIC_X()
+    KI y = CLIC_Y()
+    KI n = ventana_en(x, y)
+    sucio = CANON
+    SENSAR y < 28 {
+        KI item = (x - 140) / 100
+        SENSAR x >= 140 FUSION item < 3 {
+            subir(item)
+        }
+    } ESQUIVAR SENSAR n < 0 {
+        clic_en_botones()
+    } ESQUIVAR {
+        subir(n)
+        SENSAR y < vy[n] + 20 {
+            SENSAR x >= vx[n] + ancho_de(n) - 20 {
+                abierta[n] = RELLENO
+            } ESQUIVAR {
+                arrastrada = n
+                agarre_x = x - vx[n]
+                agarre_y = y - vy[n]
+            }
+        } ESQUIVAR SENSAR n == 2 FUSION y >= vy[2] + 24 FUSION y < vy[2] + 168 {
+            elegida = (y - vy[2] - 24) / 18
+        }
+    }
+}
+
+# Mientras el boton siga apretado, la ventana sigue al puntero
+ROSHI arrastrar() {
+    KI n = arrastrada
+    SENSAR n >= 0 {
+        KI x = MOUSE_X() - agarre_x
+        KI y = MOUSE_Y() - agarre_y
+        SENSAR x < 2 {
+            x = 2
+        }
+        SENSAR x > 798 - ancho_de(n) {
+            x = 798 - ancho_de(n)
+        }
+        SENSAR y < 30 {
+            y = 30
+        }
+        SENSAR y > 576 {
+            y = 576
+        }
+        SENSAR x != vx[n] DESEO y != vy[n] {
+            vx[n] = x
+            vy[n] = y
+            sucio = CANON
+        }
+        SENSAR INVERTIR BOTON_MOUSE() {
+            arrastrada = -1
         }
     }
 }
 
 # ------------------------------------------------------------- consola
 grafico = MODO_GRAFICO()
+iniciar_ventanas()
 SCOUTER "DragonScript OS"
 SCOUTER "Escribi roshi para ver los comandos."
 cargar_capsulas()
@@ -705,7 +895,9 @@ ENTRENAR CANON {
         SENSAR HUBO_CLIC() {
             atender_clic()
         }
-        SENSAR HAY_CAMBIOS() DESEO redibujar {
+        arrastrar()
+        SENSAR HAY_CAMBIOS() DESEO redibujar DESEO sucio {
+            sucio = RELLENO
             dibujar_escritorio()
             MOSTRAR()
         } ESQUIVAR SENSAR MOUSE_MOVIDO() {

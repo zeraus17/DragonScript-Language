@@ -163,6 +163,9 @@ void ds_MOSTRAR(void) {
 }
 
 int ds_MOUSE_MOVIDO(void) { int m = movido; movido = 0; return m; }
+int32_t ds_MOUSE_X(void) { return mx; }
+int32_t ds_MOUSE_Y(void) { return my; }
+int ds_BOTON_MOUSE(void) { return boton_antes; }
 int ds_HUBO_CLIC(void) { int c = clic; clic = 0; return c; }
 int32_t ds_CLIC_X(void) { return clic_x; }
 int32_t ds_CLIC_Y(void) { return clic_y; }

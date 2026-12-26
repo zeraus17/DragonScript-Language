@@ -45,6 +45,9 @@ const BUILTINS: &[(&str, &[&str], &str, bool)] = &[
     ("HAY_CAMBIOS", &[], "logico", false),
     ("CELDA", &["entero"], "byte", false),
     ("POSICION_CURSOR", &[], "entero", false),
+    ("MOUSE_X", &[], "entero", false),
+    ("MOUSE_Y", &[], "entero", false),
+    ("BOTON_MOUSE", &[], "logico", false),
     ("TECLA", &[], "entero", false),
     ("TICKS", &[], "entero", false),
     ("ESPERAR", &[], "nada", false),
@@ -58,6 +61,7 @@ const BUILTINS: &[(&str, &[&str], &str, bool)] = &[
 const SOLO_KERNEL: &[&str] = &[
     "TECLA", "TICKS", "ESPERAR", "DISCO_LEER", "DISCO_GUARDAR", "DISCO_BYTE", "DISCO_PONER",
     "MODO_GRAFICO", "RECTANGULO", "LETRA_EN", "TEXTO_EN", "NUMERO_EN", "MOSTRAR", "MOUSE_MOVIDO", "HUBO_CLIC", "CLIC_X", "CLIC_Y", "HAY_CAMBIOS", "CELDA", "POSICION_CURSOR",
+    "MOUSE_X", "MOUSE_Y", "BOTON_MOUSE",
 ];
 
 fn name(s: &str) -> Kind {
