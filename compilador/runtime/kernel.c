@@ -19,6 +19,16 @@ static void nueva_linea(void) {
     fila = 24;
 }
 
+/* Evita que otra tarea interrumpa a la mitad de una escritura. */
+static uint32_t cerrar(void) {
+    uint32_t f;
+    __asm__ volatile("pushfl; popl %0; cli" : "=r"(f));
+    return f;
+}
+static void abrir(uint32_t f) {
+    if (f & 0x200) __asm__ volatile("sti");
+}
+
 static void cursor(void) {
     uint16_t p = (uint16_t)(fila * 80 + (columna < 80 ? columna : 79));
     ds_ESCRIBIR_PUERTO(0x3D4, 0x0F);
@@ -29,6 +39,7 @@ static void cursor(void) {
 
 /* La pantalla VGA no entiende UTF-8: los acentos se ven solo en el puerto serie. */
 void ds_ESCRIBIR_LETRA(uint8_t c) {
+    uint32_t f = cerrar();
     serie((char)c);
     if (c == '\n') {
         nueva_linea();
@@ -37,10 +48,13 @@ void ds_ESCRIBIR_LETRA(uint8_t c) {
         VGA[fila * 80 + columna++] = (uint16_t)(0x0A00 | c);
     }
     cursor();
+    abrir(f);
 }
 
 void ds_ESCRIBIR(const char *t) {
+    uint32_t f = cerrar();
     for (; *t; t++) ds_ESCRIBIR_LETRA((uint8_t)*t);
+    abrir(f);
 }
 
 void ds_BORRAR_LETRA(void) {

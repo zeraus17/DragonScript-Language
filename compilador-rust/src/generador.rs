@@ -322,6 +322,15 @@ impl Generador {
         Ok(out + "}\n")
     }
 
+    fn loop_body(&mut self, body: &[Stmt]) -> R<String> {
+        let code = self.block(body)?;
+        if !self.kernel {
+            return Ok(code);
+        }
+        // Otra tarea puede cambiar las variables globales: releerlas en cada vuelta.
+        Ok(format!("{{\n__asm__ volatile(\"\" : : : \"memory\");\n{}", &code[2..]))
+    }
+
     fn stmt(&mut self, s: &Stmt, top: bool) -> R<String> {
         let line = s.line;
         Ok(match &s.node {
@@ -391,13 +400,13 @@ impl Generador {
             }
             S::While(cond, body) => {
                 let c = self.code(cond, "logico")?;
-                format!("while ({c}) {}", self.block(body)?)
+                format!("while ({c}) {}", self.loop_body(body)?)
             }
             S::Gravity(count, body) => {
                 let c = self.code(count, "entero")?;
                 self.temp += 1;
                 let (i, m) = (format!("i{}", self.temp), format!("m{}", self.temp));
-                format!("for (int32_t {i} = 0, {m} = {c}; {i} < {m}; {i}++) {}", self.block(body)?)
+                format!("for (int32_t {i} = 0, {m} = {c}; {i} < {m}; {i}++) {}", self.loop_body(body)?)
             }
             S::ForEach(var, range, body) => {
                 let E::Range(start, end) = &range.node else {
@@ -406,11 +415,30 @@ impl Generador {
                 let a = self.code(start, "entero")?;
                 let b = self.code(end, "entero")?;
                 self.scopes.push(HashMap::from([(var.clone(), name("entero"))]));
-                let body = self.block(body)?;
+                let body = self.loop_body(body)?;
                 self.scopes.pop();
                 self.temp += 1;
                 let (i, m) = (format!("i{}", self.temp), format!("m{}", self.temp));
                 format!("for (int64_t {i} = {a}, {m} = {b}; {i} <= {m}; {i}++) {{ int32_t ds_{var} = {i};\n{body}}}\n")
+            }
+            S::Clone(call) => {
+                let target = match &call.node {
+                    E::Call(callee, args) if args.is_empty() => match &callee.node {
+                        E::Ident(f) => Some(f),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                let valid = target.filter(|f| {
+                    self.functions.get(*f).map_or(false, |(p, r)| p.is_empty() && *r == name("nada"))
+                });
+                let Some(f) = valid else {
+                    return fail(line, "CLON necesita una técnica sin parámetros ni retorno");
+                };
+                if !self.kernel {
+                    return fail(line, "CLON solo existe con --destino kernel");
+                }
+                format!("ds_clonar(ds_{f});\n")
             }
             S::Unsafe(body) => {
                 self.unsafe_depth += 1;

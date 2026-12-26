@@ -163,6 +163,7 @@ impl Parser {
         let word = match self.tok() {
             Tok::Kw(k) => *k,
             Tok::Ident(s) if s == "PROHIBIDO" => "PROHIBIDO",
+            Tok::Ident(s) if s == "CLON" && matches!(self.tokens[self.pos + 1].0, Tok::Ident(_)) => "CLON",
             _ => "",
         };
         let node = match word {
@@ -172,6 +173,12 @@ impl Parser {
             "PROHIBIDO" => {
                 self.advance();
                 S::Unsafe(self.block()?)
+            }
+            "CLON" => {
+                self.advance();
+                let call = self.expr()?;
+                self.end()?;
+                S::Clone(call)
             }
             "KI" => {
                 self.advance();

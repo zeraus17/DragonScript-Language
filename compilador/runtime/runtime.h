@@ -39,6 +39,7 @@ static inline uint32_t ds_CORRER_DER(uint32_t a, uint32_t b) { return b < 32 ? a
 
 #ifdef __i386__
 void ds_iniciar_interrupciones(void);
+void ds_clonar(void (*tecnica)(void));
 int32_t ds_TECLA(void);
 int32_t ds_TICKS(void);
 void ds_ESPERAR(void);

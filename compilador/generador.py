@@ -1,7 +1,7 @@
 """Revisa tipos y genera C a partir del AST."""
 from dragonscript import ast_nodes as ast
 
-from .frontend import Prohibido, analizar
+from .frontend import Clon, Prohibido, analizar
 
 
 class ErrorCompilacion(Exception):
@@ -208,6 +208,13 @@ class Generador:
         self.scopes.pop()
         return code
 
+    def loop_body(self, block):
+        code = self.block(block)
+        if self.target == "kernel":
+            # Otra tarea puede cambiar las variables globales: releerlas en cada vuelta.
+            code = '{\n__asm__ volatile("" : : : "memory");\n' + code[2:]
+        return code
+
     def stmt(self, s, top=False):
         if isinstance(s, ast.KIDeclaration):
             value, kind = None, s.kind
@@ -248,24 +255,33 @@ class Generador:
                 out += f"else if ({self.expr(cond, 'logico')[0]}) {self.block(body)}"
             return out + (f"else {self.block(s.else_branch)}" if s.else_branch else "")
         if isinstance(s, ast.WhileStatement):
-            return f"while ({self.expr(s.condition, 'logico')[0]}) {self.block(s.body)}"
+            return f"while ({self.expr(s.condition, 'logico')[0]}) {self.loop_body(s.body)}"
         if isinstance(s, ast.GravityStatement):
             count = self.expr(s.count, "entero")[0]
             self.temp += 1
             i, m = f"i{self.temp}", f"m{self.temp}"
-            return f"for (int32_t {i} = 0, {m} = {count}; {i} < {m}; {i}++) {self.block(s.body)}"
+            return f"for (int32_t {i} = 0, {m} = {count}; {i} < {m}; {i}++) {self.loop_body(s.body)}"
         if isinstance(s, ast.ForEachStatement):
             if not isinstance(s.iterable, ast.RangeLiteral):
                 self.fail("RASTREAR compilado admite solo rangos [a..b]", s)
             a = self.expr(s.iterable.start, "entero")[0]
             b = self.expr(s.iterable.end, "entero")[0]
             self.scopes.append({s.var_name: "entero"})
-            body = self.block(s.body)
+            body = self.loop_body(s.body)
             self.scopes.pop()
             self.temp += 1
             i, m = f"i{self.temp}", f"m{self.temp}"
             return (f"for (int64_t {i} = {a}, {m} = {b}; {i} <= {m}; {i}++) "
                     f"{{ int32_t ds_{s.var_name} = {i};\n{body}}}\n")
+        if isinstance(s, Clon):
+            call = s.call
+            name = (call.callee.name if isinstance(call, ast.TechniqueCall)
+                    and isinstance(call.callee, ast.Identifier) else None)
+            if self.functions.get(name) != ([], "nada") or call.arguments:
+                self.fail("CLON necesita una técnica sin parámetros ni retorno", s)
+            if self.target != "kernel":
+                self.fail("CLON solo existe con --destino kernel", s)
+            return f"ds_clonar(ds_{name});\n"
         if isinstance(s, Prohibido):
             self.unsafe += 1
             code = self.block(s.body)

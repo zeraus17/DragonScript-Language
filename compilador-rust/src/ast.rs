@@ -44,6 +44,7 @@ pub enum S {
     Gravity(Expr, Vec<Stmt>),
     ForEach(String, Expr, Vec<Stmt>),
     Unsafe(Vec<Stmt>),
+    Clone(Expr),
     Return(Option<Expr>),
     Expr(Expr),
     Function(Function),

@@ -14,6 +14,12 @@ class Prohibido(ast.Node):
     line: int = 0
 
 
+@dataclass
+class Clon(ast.Node):
+    call: ast.Node
+    line: int = 0
+
+
 class LexerSistema(Lexer):
     def _number(self, first, start_col):
         if first == "0" and self._peek() in "xX":
@@ -42,6 +48,11 @@ class ParserSistema(Parser):
         if tok.type == T.IDENTIFIER and tok.lexeme == "PROHIBIDO":
             self._advance()
             return Prohibido(self._block(), tok.line)
+        if tok.type == T.IDENTIFIER and tok.lexeme == "CLON" and self._peek(1).type == T.IDENTIFIER:
+            self._advance()
+            call = self._expression()
+            self._end_statement()
+            return Clon(call, tok.line)
         return super()._statement()
 
     def _ki_declaration(self):

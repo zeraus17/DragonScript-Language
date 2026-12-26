@@ -12,6 +12,11 @@ KI vida = 100
 KI vida_vegeta = 100
 KI turno = 0
 
+# Duelo: dos clones entrenando a la vez
+KI duelo = RELLENO
+KI poder_goku = 0
+KI poder_vegeta = 0
+
 # Tareas en segundo plano
 KI meditando = RELLENO
 KI radar = 0
@@ -65,6 +70,9 @@ ROSHI ayuda() {
     SCOUTER "  radar       tarea: busca una esfera en 10 segundos"
     SCOUTER "  tareas      muestra las tareas activas"
     SCOUTER "  tiempo      segundos en la Habitacion del Tiempo"
+    SCOUTER "  duelo       dos clones entrenan a la vez"
+    SCOUTER "  poder       compara su poder"
+    SCOUTER "  parar       termina el duelo"
 }
 
 ROSHI medir() {
@@ -194,7 +202,41 @@ ROSHI batalla() {
 }
 
 # -------------------------------------------------------------- tareas
+# Ninguno de los dos cede el control: el reloj reparte los turnos
+ROSHI entrenar_goku() {
+    KI pasos = 0
+    ENTRENAR duelo {
+        pasos += 1
+        SENSAR pasos == 1000000 {
+            poder_goku += 1
+            pasos = 0
+        }
+    }
+}
+
+ROSHI entrenar_vegeta() {
+    KI pasos = 0
+    ENTRENAR duelo {
+        pasos += 1
+        SENSAR pasos == 1000000 {
+            poder_vegeta += 1
+            pasos = 0
+        }
+    }
+}
+
+ROSHI ver_poder() {
+    ESCRIBIR("Goku: ")
+    ESCRIBIR_NUMERO(poder_goku)
+    ESCRIBIR("  Vegeta: ")
+    ESCRIBIR_NUMERO(poder_vegeta)
+    ESCRIBIR_LETRA(10)
+}
+
 ROSHI listar_tareas() {
+    SENSAR duelo {
+        SCOUTER "- duelo: Goku y Vegeta entrenando"
+    }
     SENSAR meditando {
         SCOUTER "- meditar: activa"
     }
@@ -203,7 +245,7 @@ ROSHI listar_tareas() {
         ESCRIBIR_NUMERO(radar)
         SCOUTER " segundos"
     }
-    SENSAR INVERTIR meditando FUSION radar == 0 {
+    SENSAR INVERTIR meditando FUSION INVERTIR duelo FUSION radar == 0 {
         SCOUTER "No hay tareas activas."
     }
 }
@@ -261,6 +303,20 @@ ROSHI ejecutar() {
         ESCRIBIR("Llevas ")
         ESCRIBIR_NUMERO(TICKS() / 100)
         SCOUTER " segundos en la Habitacion del Tiempo."
+    } ESQUIVAR SENSAR es("duelo") {
+        SENSAR duelo {
+            SCOUTER "El duelo ya esta en marcha."
+        } ESQUIVAR {
+            duelo = CANON
+            CLON entrenar_goku()
+            CLON entrenar_vegeta()
+            SCOUTER "Goku y Vegeta entrenan a la vez!"
+        }
+    } ESQUIVAR SENSAR es("poder") {
+        ver_poder()
+    } ESQUIVAR SENSAR es("parar") {
+        duelo = RELLENO
+        SCOUTER "Fin del duelo."
     } ESQUIVAR SENSAR es("tareas") {
         listar_tareas()
     } ESQUIVAR SENSAR es("roshi") {

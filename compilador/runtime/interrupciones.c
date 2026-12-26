@@ -13,10 +13,45 @@ static volatile uint32_t ticks;
 static volatile uint8_t cola[64];
 static volatile uint32_t entra, sale;
 
-__attribute__((interrupt)) static void reloj(struct marco *m) {
-    (void)m;
+/* Multitarea: la tarea 0 es la consola; las demas son clones. */
+#define TAREAS 5
+static struct { uint32_t esp; int viva; void (*tecnica)(void); } tareas[TAREAS] = { { 0, 1, 0 } };
+static _Alignas(16) uint8_t pilas[TAREAS][8192];
+static int actual;
+
+void irq_reloj(void);
+
+/* La llama irq_reloj: guarda la pila de la tarea actual y devuelve la de la siguiente. */
+uint32_t ds_cambiar_tarea(uint32_t esp) {
     ticks++;
     ds_ESCRIBIR_PUERTO(0x20, 0x20);
+    tareas[actual].esp = esp;
+    do actual = (actual + 1) % TAREAS; while (!tareas[actual].viva);
+    return tareas[actual].esp;
+}
+
+static void arranque_tarea(void) {
+    tareas[actual].tecnica();
+    tareas[actual].viva = 0;
+    for (;;) __asm__ volatile("sti; hlt");
+}
+
+void ds_clonar(void (*tecnica)(void)) {
+    __asm__ volatile("cli");
+    int i = 1;
+    while (i < TAREAS && tareas[i].viva) i++;
+    if (i < TAREAS) {
+        uint32_t *p = (uint32_t *)(pilas[i] + sizeof pilas[i]);
+        *--p = 0x202;                    /* eflags con interrupciones */
+        *--p = 0x08;                     /* segmento de codigo */
+        *--p = (uint32_t)arranque_tarea; /* donde empieza */
+        for (int r = 0; r < 8; r++) *--p = 0; /* registros */
+        tareas[i].esp = (uint32_t)p;
+        tareas[i].tecnica = tecnica;
+        tareas[i].viva = 1;
+    }
+    __asm__ volatile("sti");
+    if (i == TAREAS) ds_scouter_texto("No entran mas clones.");
 }
 
 __attribute__((interrupt)) static void teclado(struct marco *m) {
@@ -45,7 +80,7 @@ void ds_iniciar_interrupciones(void) {
         : : "m"(g) : "eax", "memory");
 
     for (int i = 0; i < 32; i++) poner(i, (uintptr_t)excepcion);
-    poner(32, (uintptr_t)reloj);
+    poner(32, (uintptr_t)irq_reloj);
     poner(33, (uintptr_t)teclado);
     poner(39, (uintptr_t)espuria);
     struct puntero p = { sizeof idt - 1, (uintptr_t)idt };
