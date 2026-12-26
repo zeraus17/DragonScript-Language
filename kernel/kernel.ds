@@ -575,17 +575,142 @@ ROSHI ejecutar() {
     }
 }
 
+# ------------------------------------------------------------ escritorio
+KI grafico = RELLENO
+
+ROSHI ventana(x: entero, y: entero, ancho: entero, alto: entero, titulo: texto) {
+    RECTANGULO(x - 2, y - 2, ancho + 4, alto + 24, 0xF28C28)
+    TEXTO_EN(x + 6, y + 1, titulo, 0x101018)
+    RECTANGULO(x, y + 20, ancho, alto, 0x101018)
+}
+
+ROSHI boton(columna: entero, fila: entero, nombre: texto) {
+    KI x = 8 + columna * 198
+    KI y = 488 + fila * 52
+    RECTANGULO(x, y, 190, 40, 0xF28C28)
+    RECTANGULO(x + 2, y + 2, 186, 36, 0x1C3F8F)
+    TEXTO_EN(x + (190 - LARGO(nombre) * 8) / 2, y + 12, nombre, 0xFFFFFF)
+}
+
+ROSHI dato(y: entero, nombre: texto, valor: entero) {
+    TEXTO_EN(676, y, nombre, 0x9FB4E0)
+    NUMERO_EN(676, y + 16, valor, 0xFFFFFF)
+}
+
+ROSHI dibujar_terminal() {
+    ventana(10, 40, 640, 400, "Terminal")
+    RASTREAR f EN [0..24] {
+        RASTREAR c EN [0..79] {
+            KI letra = CELDA(f * 80 + c)
+            SENSAR letra != 32 FUSION letra != 0 {
+                LETRA_EN(10 + c * 8, 60 + f * 16, letra, 0x55FF55)
+            }
+        }
+    }
+    KI p = POSICION_CURSOR()
+    RECTANGULO(10 + (p % 80) * 8, 60 + (p / 80) * 16 + 13, 8, 2, 0xFFFFFF)
+}
+
+ROSHI dibujar_escritorio() {
+    RECTANGULO(0, 0, 800, 600, 0x14285A)
+    RECTANGULO(0, 0, 800, 28, 0x0A1433)
+    TEXTO_EN(10, 6, "DragonScript OS", 0xF28C28)
+    TEXTO_EN(640, 6, "Tiempo:", 0x9FB4E0)
+    NUMERO_EN(704, 6, TICKS() / 100, 0xFFFFFF)
+    dibujar_terminal()
+    ventana(670, 40, 120, 400, "Scouter")
+    dato(68, "Ki", ki)
+    dato(108, "Energia", energia)
+    dato(148, "Esferas", esferas)
+    dato(188, "Goku", poder_goku)
+    dato(228, "Vegeta", poder_vegeta)
+    SENSAR en_batalla {
+        dato(290, "Tu vida", vida)
+        dato(330, "Su vida", vida_vegeta)
+    }
+    boton(0, 0, "roshi")
+    boton(1, 0, "entrenar")
+    boton(2, 0, "senzu")
+    boton(3, 0, "kamehameha")
+    boton(0, 1, "duelo")
+    boton(1, 1, "parar")
+    boton(2, 1, "genkidama")
+    boton(3, 1, "capsulas")
+}
+
+# Un clic equivale a escribir el comando
+ROSHI pulsar(comando: texto) {
+    KI i = 0
+    ENTRENAR i < largo {
+        BORRAR_LETRA()
+        i += 1
+    }
+    largo = 0
+    ENTRENAR largo < LARGO(comando) {
+        linea[largo] = LETRA(comando, largo)
+        ESCRIBIR_LETRA(linea[largo])
+        largo += 1
+    }
+    ESCRIBIR_LETRA(10)
+    ejecutar()
+    largo = 0
+    ESCRIBIR("goku> ")
+}
+
+ROSHI atender_clic() {
+    KI x = CLIC_X()
+    KI y = CLIC_Y()
+    KI columna = (x - 8) / 198
+    KI fila = (y - 488) / 52
+    SENSAR x >= 8 FUSION y >= 488 FUSION columna < 4 FUSION fila < 2 {
+        SENSAR (x - 8) % 198 < 190 FUSION (y - 488) % 52 < 40 {
+            KI n = fila * 4 + columna
+            SENSAR n == 0 {
+                pulsar("roshi")
+            } ESQUIVAR SENSAR n == 1 {
+                pulsar("entrenar")
+            } ESQUIVAR SENSAR n == 2 {
+                pulsar("senzu")
+            } ESQUIVAR SENSAR n == 3 {
+                pulsar("kamehameha")
+            } ESQUIVAR SENSAR n == 4 {
+                pulsar("duelo")
+            } ESQUIVAR SENSAR n == 5 {
+                pulsar("parar")
+            } ESQUIVAR SENSAR n == 6 {
+                pulsar("genkidama")
+            } ESQUIVAR {
+                pulsar("capsulas")
+            }
+        }
+    }
+}
+
 # ------------------------------------------------------------- consola
+grafico = MODO_GRAFICO()
 SCOUTER "DragonScript OS"
 SCOUTER "Escribi roshi para ver los comandos."
 cargar_capsulas()
 ESCRIBIR("goku> ")
 
 ENTRENAR CANON {
+    KI redibujar = RELLENO
     KI ahora = TICKS() / 100
     SENSAR ahora != ultimo_segundo {
         ultimo_segundo = ahora
         avanzar_tareas()
+        redibujar = CANON
+    }
+    SENSAR grafico {
+        SENSAR HUBO_CLIC() {
+            atender_clic()
+        }
+        SENSAR HAY_CAMBIOS() DESEO redibujar {
+            dibujar_escritorio()
+            MOSTRAR()
+        } ESQUIVAR SENSAR MOUSE_MOVIDO() {
+            MOSTRAR()
+        }
     }
     KI codigo = TECLA()
     SENSAR codigo == 0 {

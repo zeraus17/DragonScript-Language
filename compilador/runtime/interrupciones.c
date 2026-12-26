@@ -61,6 +61,14 @@ __attribute__((interrupt)) static void teclado(struct marco *m) {
     ds_ESCRIBIR_PUERTO(0x20, 0x20);
 }
 
+__attribute__((interrupt)) static void mouse(struct marco *m) {
+    (void)m;
+    /* Solo si de verdad hay un byte del mouse esperando. */
+    if ((ds_LEER_PUERTO(0x64) & 0x21) == 0x21) ds_byte_mouse(ds_LEER_PUERTO(0x60));
+    ds_ESCRIBIR_PUERTO(0xA0, 0x20);
+    ds_ESCRIBIR_PUERTO(0x20, 0x20);
+}
+
 __attribute__((interrupt)) static void espuria(struct marco *m) { (void)m; }
 
 /* Nunca vuelve, asi que no importa como quedo la pila. */
@@ -83,13 +91,14 @@ void ds_iniciar_interrupciones(void) {
     poner(32, (uintptr_t)irq_reloj);
     poner(33, (uintptr_t)teclado);
     poner(39, (uintptr_t)espuria);
+    poner(44, (uintptr_t)mouse);
     struct puntero p = { sizeof idt - 1, (uintptr_t)idt };
     __asm__ volatile("lidt %0" : : "m"(p));
 
     /* Controlador de interrupciones: IRQ 0-15 pasan a los vectores 32-47. */
     static const uint8_t pasos[][2] = {
         {0x20, 0x11}, {0xA0, 0x11}, {0x21, 32}, {0xA1, 40}, {0x21, 4}, {0xA1, 2},
-        {0x21, 1}, {0xA1, 1}, {0x21, 0xFC}, {0xA1, 0xFF},
+        {0x21, 1}, {0xA1, 1}, {0x21, 0xF8}, {0xA1, 0xEF},
     };
     for (unsigned i = 0; i < sizeof pasos / 2; i++) ds_ESCRIBIR_PUERTO(pasos[i][0], pasos[i][1]);
 

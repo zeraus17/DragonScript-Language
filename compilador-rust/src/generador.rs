@@ -32,6 +32,19 @@ const BUILTINS: &[(&str, &[&str], &str, bool)] = &[
     ("DISCO_GUARDAR", &[], "logico", false),
     ("DISCO_BYTE", &["entero"], "byte", false),
     ("DISCO_PONER", &["entero", "byte"], "nada", false),
+    ("MODO_GRAFICO", &[], "logico", false),
+    ("RECTANGULO", &["entero", "entero", "entero", "entero", "natural"], "nada", false),
+    ("LETRA_EN", &["entero", "entero", "byte", "natural"], "nada", false),
+    ("TEXTO_EN", &["entero", "entero", "texto", "natural"], "nada", false),
+    ("NUMERO_EN", &["entero", "entero", "entero", "natural"], "nada", false),
+    ("MOSTRAR", &[], "nada", false),
+    ("MOUSE_MOVIDO", &[], "logico", false),
+    ("HUBO_CLIC", &[], "logico", false),
+    ("CLIC_X", &[], "entero", false),
+    ("CLIC_Y", &[], "entero", false),
+    ("HAY_CAMBIOS", &[], "logico", false),
+    ("CELDA", &["entero"], "byte", false),
+    ("POSICION_CURSOR", &[], "entero", false),
     ("TECLA", &[], "entero", false),
     ("TICKS", &[], "entero", false),
     ("ESPERAR", &[], "nada", false),
@@ -44,6 +57,7 @@ const BUILTINS: &[(&str, &[&str], &str, bool)] = &[
 
 const SOLO_KERNEL: &[&str] = &[
     "TECLA", "TICKS", "ESPERAR", "DISCO_LEER", "DISCO_GUARDAR", "DISCO_BYTE", "DISCO_PONER",
+    "MODO_GRAFICO", "RECTANGULO", "LETRA_EN", "TEXTO_EN", "NUMERO_EN", "MOSTRAR", "MOUSE_MOVIDO", "HUBO_CLIC", "CLIC_X", "CLIC_Y", "HAY_CAMBIOS", "CELDA", "POSICION_CURSOR",
 ];
 
 fn name(s: &str) -> Kind {

@@ -16,6 +16,7 @@ const RUNTIME: &[(&str, &str)] = &[
     ("kernel.c", include_str!("../../compilador/runtime/kernel.c")),
     ("interrupciones.c", include_str!("../../compilador/runtime/interrupciones.c")),
     ("disco.c", include_str!("../../compilador/runtime/disco.c")),
+    ("graficos.c", include_str!("../../compilador/runtime/graficos.c")),
     ("arranque.S", include_str!("../../compilador/runtime/arranque.S")),
     ("enlazado.ld", include_str!("../../compilador/runtime/enlazado.ld")),
 ];
@@ -42,7 +43,8 @@ fn gcc(code: &str, output: &str, kernel: bool) -> Result<(), String> {
                 .arg(dir.join("arranque.S"))
                 .arg(dir.join("kernel.c"))
                 .arg(dir.join("interrupciones.c"))
-                .arg(dir.join("disco.c"));
+                .arg(dir.join("disco.c"))
+                .arg(dir.join("graficos.c"));
         } else {
             cmd.arg(dir.join("linux.c"));
         }

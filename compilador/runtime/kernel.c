@@ -1,7 +1,9 @@
 /* Runtime sin sistema operativo: pantalla VGA, puerto serie y memoria. */
 #include "runtime.h"
 
-#define VGA ((volatile uint16_t *)0xB8000)
+static volatile uint16_t *VGA = (volatile uint16_t *)0xB8000;
+static uint16_t celdas[80 * 25];
+static volatile int cambios = 1;
 static int fila, columna;
 static _Alignas(8) uint8_t monton[1 << 20];
 static size_t usado;
@@ -29,7 +31,17 @@ static void abrir(uint32_t f) {
     if (f & 0x200) __asm__ volatile("sti");
 }
 
+/* En modo grafico la consola se guarda en memoria y la dibuja DragonScript. */
+void ds_consola_a_memoria(void) {
+    for (int i = 0; i < 80 * 25; i++) celdas[i] = VGA[i];
+    VGA = celdas;
+}
+int ds_HAY_CAMBIOS(void) { int c = cambios; cambios = 0; return c; }
+uint8_t ds_CELDA(int32_t i) { return celdas[ds_indice(i, 80 * 25)] & 0xFF; }
+int32_t ds_POSICION_CURSOR(void) { return fila * 80 + (columna < 80 ? columna : 79); }
+
 static void cursor(void) {
+    cambios = 1;
     uint16_t p = (uint16_t)(fila * 80 + (columna < 80 ? columna : 79));
     ds_ESCRIBIR_PUERTO(0x3D4, 0x0F);
     ds_ESCRIBIR_PUERTO(0x3D5, (uint8_t)p);
@@ -89,6 +101,7 @@ void ds_scouter_entero(int32_t n) { ds_ESCRIBIR_NUMERO(n); ds_ESCRIBIR_LETRA('\n
 _Noreturn void ds_panico(const char *m) {
     ds_scouter_texto("PANICO:");
     ds_scouter_texto(m);
+    ds_panico_grafico(m);
     ds_DETENER_CPU();
     __builtin_unreachable();
 }

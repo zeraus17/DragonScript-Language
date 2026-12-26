@@ -41,6 +41,22 @@ static inline uint32_t ds_CORRER_DER(uint32_t a, uint32_t b) { return b < 32 ? a
 
 #ifdef __i386__
 void ds_iniciar_interrupciones(void);
+void ds_byte_mouse(uint8_t b);
+void ds_consola_a_memoria(void);
+void ds_panico_grafico(const char *m);
+int ds_MODO_GRAFICO(void);
+void ds_RECTANGULO(int32_t x, int32_t y, int32_t ancho, int32_t alto, uint32_t color);
+void ds_LETRA_EN(int32_t x, int32_t y, uint8_t letra, uint32_t color);
+void ds_TEXTO_EN(int32_t x, int32_t y, const char *t, uint32_t color);
+void ds_NUMERO_EN(int32_t x, int32_t y, int32_t n, uint32_t color);
+void ds_MOSTRAR(void);
+int ds_MOUSE_MOVIDO(void);
+int ds_HUBO_CLIC(void);
+int32_t ds_CLIC_X(void);
+int32_t ds_CLIC_Y(void);
+int ds_HAY_CAMBIOS(void);
+uint8_t ds_CELDA(int32_t i);
+int32_t ds_POSICION_CURSOR(void);
 int ds_DISCO_LEER(void);
 int ds_DISCO_GUARDAR(void);
 uint8_t ds_DISCO_BYTE(int32_t i);
