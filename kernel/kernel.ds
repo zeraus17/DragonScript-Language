@@ -1,34 +1,160 @@
-# Primer kernel escrito en DragonScript
-CAPSULA Guerrero {
-    nombre: texto
-    ki: entero
-    TECNICA __init__(nombre: texto, ki: entero) {
-        YO.nombre = nombre
-        YO.ki = ki
+# DragonScript OS: consola con comandos de Dragon Ball
+
+KI linea: byte[32]
+KI largo = 0
+KI ki = 5
+KI energia = 100
+KI esferas = 0
+
+# ------------------------------------------------------------- teclado
+TECNICA tecla_a_letra(c: entero): byte {
+    SENSAR c >= 0x02 FUSION c <= 0x0B {
+        TRANSMITIR LETRA("1234567890", c - 0x02)
     }
-    TECNICA entrenar(extra: entero) {
-        YO.ki += extra
+    SENSAR c >= 0x10 FUSION c <= 0x19 {
+        TRANSMITIR LETRA("qwertyuiop", c - 0x10)
+    }
+    SENSAR c >= 0x1E FUSION c <= 0x26 {
+        TRANSMITIR LETRA("asdfghjkl", c - 0x1E)
+    }
+    SENSAR c >= 0x2C FUSION c <= 0x32 {
+        TRANSMITIR LETRA("zxcvbnm", c - 0x2C)
+    }
+    SENSAR c == 0x39 {
+        TRANSMITIR 32
+    }
+    TRANSMITIR 0
+}
+
+TECNICA leer_tecla(): entero {
+    KI codigo = 0
+    KI hay = RELLENO
+    PROHIBIDO {
+        ENTRENAR INVERTIR hay {
+            hay = Y_BITS(natural(LEER_PUERTO(0x64)), 1) == 1
+        }
+        codigo = entero(LEER_PUERTO(0x60))
+    }
+    TRANSMITIR codigo
+}
+
+TECNICA es(comando: texto): logico {
+    SENSAR largo != LARGO(comando) {
+        TRANSMITIR RELLENO
+    }
+    KI i = 0
+    ENTRENAR i < largo {
+        SENSAR linea[i] != LETRA(comando, i) {
+            TRANSMITIR RELLENO
+        }
+        i += 1
+    }
+    TRANSMITIR CANON
+}
+
+# ------------------------------------------------------------ comandos
+ROSHI ayuda() {
+    SCOUTER "Lecciones del Maestro Roshi:"
+    SCOUTER "  scouter     mide tu ki, energia y esferas"
+    SCOUTER "  entrenar    sube tu ki y encuentra una esfera"
+    SCOUTER "  senzu       recupera tu energia"
+    SCOUTER "  kamehameha  lanza tu ataque"
+    SCOUTER "  shenron     pide un deseo con las 7 esferas"
+    SCOUTER "  capsula     limpia la pantalla"
+}
+
+ROSHI medir() {
+    ESCRIBIR("Ki: ")
+    ESCRIBIR_NUMERO(ki)
+    ESCRIBIR("  Energia: ")
+    ESCRIBIR_NUMERO(energia)
+    ESCRIBIR("  Esferas: ")
+    ESCRIBIR_NUMERO(esferas)
+    ESCRIBIR_LETRA(10)
+}
+
+ROSHI entrenamiento() {
+    SENSAR energia < 25 {
+        SCOUTER "Estas agotado. Come una semilla: senzu"
+    } ESQUIVAR {
+        energia -= 25
+        ki += 1500
+        SENSAR esferas < 7 {
+            esferas += 1
+        }
+        SCOUTER "Entrenaste en la camara de gravedad!"
+        medir()
     }
 }
 
-TECNICA factorial(n: entero): entero {
-    SENSAR n <= 1 {
-        TRANSMITIR 1
+ROSHI kamehameha() {
+    SENSAR energia < 40 {
+        SCOUTER "No te alcanza la energia."
+    } ESQUIVAR {
+        energia -= 40
+        SCOUTER "KA... ME... HA... ME... HAAAAA!"
+        SENSAR ki > 8000 {
+            SCOUTER "Es mas de 8000!"
+        }
     }
-    TRANSMITIR n * factorial(n - 1)
 }
 
-SCOUTER "DragonScript OS: arrancando..."
-KI goku = ACTIVAR Guerrero("Goku", 9000)
-goku.entrenar(1)
-SENSAR goku.ki > 9000 {
-    SCOUTER "Es mas de 8000!"
+ROSHI shenron() {
+    SENSAR esferas < 7 {
+        SCOUTER "Todavia te faltan esferas del dragon."
+    } ESQUIVAR {
+        esferas = 0
+        ki += 50000
+        energia = 100
+        SCOUTER "Shenron: tu deseo ha sido concedido."
+    }
 }
-SCOUTER goku.ki
-SCOUTER factorial(5)
 
-# Acceso directo a la pantalla: una estrella amarilla arriba a la derecha
-PROHIBIDO {
-    ESCRIBIR_CORTO(0xB8000 + 79 * 2, 0x0E2A)
+ROSHI ejecutar() {
+    SENSAR largo == 0 {
+    } ESQUIVAR SENSAR es("roshi") {
+        ayuda()
+    } ESQUIVAR SENSAR es("scouter") {
+        medir()
+    } ESQUIVAR SENSAR es("entrenar") {
+        entrenamiento()
+    } ESQUIVAR SENSAR es("senzu") {
+        energia = 100
+        SCOUTER "Semilla del ermitano: energia al maximo."
+    } ESQUIVAR SENSAR es("kamehameha") {
+        kamehameha()
+    } ESQUIVAR SENSAR es("shenron") {
+        shenron()
+    } ESQUIVAR SENSAR es("capsula") {
+        LIMPIAR_PANTALLA()
+    } ESQUIVAR {
+        SCOUTER "Ese ki no lo reconozco. Escribi: roshi"
+    }
 }
-SCOUTER "Sistema listo."
+
+# ------------------------------------------------------------- consola
+SCOUTER "DragonScript OS"
+SCOUTER "Escribi roshi para ver los comandos."
+ESCRIBIR("goku> ")
+
+ENTRENAR CANON {
+    KI codigo = leer_tecla()
+    SENSAR codigo == 0x1C {
+        ESCRIBIR_LETRA(10)
+        ejecutar()
+        largo = 0
+        ESCRIBIR("goku> ")
+    } ESQUIVAR SENSAR codigo == 0x0E {
+        SENSAR largo > 0 {
+            largo -= 1
+            BORRAR_LETRA()
+        }
+    } ESQUIVAR {
+        KI letra = tecla_a_letra(codigo)
+        SENSAR letra != 0 FUSION largo < 32 {
+            linea[largo] = letra
+            largo += 1
+            ESCRIBIR_LETRA(letra)
+        }
+    }
+}

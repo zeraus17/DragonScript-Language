@@ -11,4 +11,9 @@ void *ds_reservar(size_t n) {
 void ds_scouter_texto(const char *t) { puts(t); }
 void ds_scouter_entero(int32_t n) { printf("%d\n", n); }
 void ds_scouter_natural(uint32_t n) { printf("%u\n", n); }
+void ds_ESCRIBIR(const char *t) { fputs(t, stdout); }
+void ds_ESCRIBIR_NUMERO(int32_t n) { printf("%d", n); }
+void ds_ESCRIBIR_LETRA(uint8_t c) { putchar(c); }
+void ds_BORRAR_LETRA(void) { fputs("\b \b", stdout); }
+void ds_LIMPIAR_PANTALLA(void) { fputs("\033[2J\033[H", stdout); }
 int main(void) { ds_principal(); return 0; }

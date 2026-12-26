@@ -25,5 +25,9 @@ Requiere Linux (o WSL) con `gcc`, y `qemu-system-x86` para el kernel.
 
 ## Todavía no
 Herencia, listas dinámicas, concatenar textos, decimales, IMPORTAR, tablero,
-liberar memoria, interrupciones, teclado y multitarea.
+liberar memoria, interrupciones y multitarea.
 El runtime (arranque, pantalla y memoria) está en C y ensamblador.
+
+## Consola
+`ESCRIBIR`, `ESCRIBIR_NUMERO`, `ESCRIBIR_LETRA`, `BORRAR_LETRA`, `LIMPIAR_PANTALLA`, `LARGO`, `LETRA`.
+El kernel ya lee el teclado (ver `kernel/kernel.ds`).

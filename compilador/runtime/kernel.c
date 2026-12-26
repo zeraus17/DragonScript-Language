@@ -19,34 +19,58 @@ static void nueva_linea(void) {
     fila = 24;
 }
 
+static void cursor(void) {
+    uint16_t p = (uint16_t)(fila * 80 + (columna < 80 ? columna : 79));
+    ds_ESCRIBIR_PUERTO(0x3D4, 0x0F);
+    ds_ESCRIBIR_PUERTO(0x3D5, (uint8_t)p);
+    ds_ESCRIBIR_PUERTO(0x3D4, 0x0E);
+    ds_ESCRIBIR_PUERTO(0x3D5, (uint8_t)(p >> 8));
+}
+
 /* La pantalla VGA no entiende UTF-8: los acentos se ven solo en el puerto serie. */
-void ds_scouter_texto(const char *t) {
-    for (; *t; t++) {
-        serie(*t);
-        if (*t == '\n' || columna == 80) nueva_linea();
-        if (*t != '\n' && (*t & 0x80) == 0) VGA[fila * 80 + columna++] = 0x0A00 | (uint8_t)*t;
+void ds_ESCRIBIR_LETRA(uint8_t c) {
+    serie((char)c);
+    if (c == '\n') {
+        nueva_linea();
+    } else if (!(c & 0x80)) {
+        if (columna == 80) nueva_linea();
+        VGA[fila * 80 + columna++] = (uint16_t)(0x0A00 | c);
     }
-    serie('\n');
-    nueva_linea();
+    cursor();
 }
 
-void ds_scouter_natural(uint32_t n) {
-    char b[11];
-    int i = 10;
-    b[i] = 0;
-    do { b[--i] = '0' + n % 10; n /= 10; } while (n);
-    ds_scouter_texto(b + i);
+void ds_ESCRIBIR(const char *t) {
+    for (; *t; t++) ds_ESCRIBIR_LETRA((uint8_t)*t);
 }
 
-void ds_scouter_entero(int32_t n) {
+void ds_BORRAR_LETRA(void) {
+    if (!columna) return;
+    VGA[fila * 80 + --columna] = 0x0720;
+    serie('\b');
+    serie(' ');
+    serie('\b');
+    cursor();
+}
+
+void ds_LIMPIAR_PANTALLA(void) {
+    for (int i = 0; i < 80 * 25; i++) VGA[i] = 0x0720;
+    fila = columna = 0;
+    cursor();
+}
+
+static void numero(uint32_t v, int negativo) {
     char b[12];
-    uint32_t v = n < 0 ? 0u - (uint32_t)n : (uint32_t)n;
     int i = 11;
     b[i] = 0;
     do { b[--i] = '0' + v % 10; v /= 10; } while (v);
-    if (n < 0) b[--i] = '-';
-    ds_scouter_texto(b + i);
+    if (negativo) b[--i] = '-';
+    ds_ESCRIBIR(b + i);
 }
+
+void ds_ESCRIBIR_NUMERO(int32_t n) { numero(n < 0 ? 0u - (uint32_t)n : (uint32_t)n, n < 0); }
+void ds_scouter_texto(const char *t) { ds_ESCRIBIR(t); ds_ESCRIBIR_LETRA('\n'); }
+void ds_scouter_natural(uint32_t n) { numero(n, 0); ds_ESCRIBIR_LETRA('\n'); }
+void ds_scouter_entero(int32_t n) { ds_ESCRIBIR_NUMERO(n); ds_ESCRIBIR_LETRA('\n'); }
 
 _Noreturn void ds_panico(const char *m) {
     ds_scouter_texto("PANICO:");

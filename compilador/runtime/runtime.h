@@ -17,6 +17,20 @@ static inline int64_t ds_indice_(int64_t i, int64_t n) {
 #define ds_indice(i, n) ds_indice_((i), (n))
 #define ds_divisor(d) ({ __typeof__(d) v_ = (d); if (!v_) ds_panico("Ni Vegeta divide entre cero"); v_; })
 
+void ds_ESCRIBIR(const char *t);
+void ds_ESCRIBIR_NUMERO(int32_t n);
+void ds_ESCRIBIR_LETRA(uint8_t c);
+void ds_BORRAR_LETRA(void);
+void ds_LIMPIAR_PANTALLA(void);
+static inline int32_t ds_LARGO(const char *t) {
+    int32_t n = 0;
+    while (t[n]) n++;
+    return n;
+}
+static inline uint8_t ds_LETRA(const char *t, int32_t i) {
+    return (uint8_t)t[ds_indice(i, ds_LARGO(t))];
+}
+
 static inline uint32_t ds_Y_BITS(uint32_t a, uint32_t b) { return a & b; }
 static inline uint32_t ds_O_BITS(uint32_t a, uint32_t b) { return a | b; }
 static inline uint32_t ds_XOR_BITS(uint32_t a, uint32_t b) { return a ^ b; }
