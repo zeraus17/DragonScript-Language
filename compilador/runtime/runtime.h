@@ -1,0 +1,38 @@
+#pragma once
+#include <stdint.h>
+#include <stddef.h>
+
+void ds_principal(void);
+_Noreturn void ds_panico(const char *mensaje);
+void *ds_reservar(size_t bytes);
+void ds_scouter_texto(const char *t);
+void ds_scouter_entero(int32_t n);
+void ds_scouter_natural(uint32_t n);
+static inline void ds_scouter_logico(int v) { ds_scouter_texto(v ? "CANON" : "RELLENO"); }
+
+static inline int64_t ds_indice_(int64_t i, int64_t n) {
+    if (i < 0 || i >= n) ds_panico("indice fuera de la lista");
+    return i;
+}
+#define ds_indice(i, n) ds_indice_((i), (n))
+#define ds_divisor(d) ({ __typeof__(d) v_ = (d); if (!v_) ds_panico("Ni Vegeta divide entre cero"); v_; })
+
+static inline uint32_t ds_Y_BITS(uint32_t a, uint32_t b) { return a & b; }
+static inline uint32_t ds_O_BITS(uint32_t a, uint32_t b) { return a | b; }
+static inline uint32_t ds_XOR_BITS(uint32_t a, uint32_t b) { return a ^ b; }
+static inline uint32_t ds_CORRER_IZQ(uint32_t a, uint32_t b) { return b < 32 ? a << b : 0; }
+static inline uint32_t ds_CORRER_DER(uint32_t a, uint32_t b) { return b < 32 ? a >> b : 0; }
+
+#ifdef __i386__
+static inline uint8_t ds_LEER_BYTE(uint32_t d) { return *(volatile uint8_t *)d; }
+static inline void ds_ESCRIBIR_BYTE(uint32_t d, uint8_t v) { *(volatile uint8_t *)d = v; }
+static inline uint16_t ds_LEER_CORTO(uint32_t d) { return *(volatile uint16_t *)d; }
+static inline void ds_ESCRIBIR_CORTO(uint32_t d, uint16_t v) { *(volatile uint16_t *)d = v; }
+static inline uint8_t ds_LEER_PUERTO(uint16_t p) {
+    uint8_t v; __asm__ volatile("inb %1, %0" : "=a"(v) : "Nd"(p)); return v;
+}
+static inline void ds_ESCRIBIR_PUERTO(uint16_t p, uint8_t v) {
+    __asm__ volatile("outb %0, %1" : : "a"(v), "Nd"(p));
+}
+static inline void ds_DETENER_CPU(void) { for (;;) __asm__ volatile("cli; hlt"); }
+#endif

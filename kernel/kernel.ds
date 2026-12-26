@@ -1,0 +1,34 @@
+# Primer kernel escrito en DragonScript
+CAPSULA Guerrero {
+    nombre: texto
+    ki: entero
+    TECNICA __init__(nombre: texto, ki: entero) {
+        YO.nombre = nombre
+        YO.ki = ki
+    }
+    TECNICA entrenar(extra: entero) {
+        YO.ki += extra
+    }
+}
+
+TECNICA factorial(n: entero): entero {
+    SENSAR n <= 1 {
+        TRANSMITIR 1
+    }
+    TRANSMITIR n * factorial(n - 1)
+}
+
+SCOUTER "DragonScript OS: arrancando..."
+KI goku = ACTIVAR Guerrero("Goku", 9000)
+goku.entrenar(1)
+SENSAR goku.ki > 9000 {
+    SCOUTER "Es mas de 8000!"
+}
+SCOUTER goku.ki
+SCOUTER factorial(5)
+
+# Acceso directo a la pantalla: una estrella amarilla arriba a la derecha
+PROHIBIDO {
+    ESCRIBIR_CORTO(0xB8000 + 79 * 2, 0x0E2A)
+}
+SCOUTER "Sistema listo."

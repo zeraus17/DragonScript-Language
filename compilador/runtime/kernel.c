@@ -1,0 +1,80 @@
+/* Runtime sin sistema operativo: pantalla VGA, puerto serie y memoria. */
+#include "runtime.h"
+
+#define VGA ((volatile uint16_t *)0xB8000)
+static int fila, columna;
+static _Alignas(8) uint8_t monton[1 << 20];
+static size_t usado;
+
+static void serie(char c) {
+    while (!(ds_LEER_PUERTO(0x3FD) & 0x20)) {}
+    ds_ESCRIBIR_PUERTO(0x3F8, (uint8_t)c);
+}
+
+static void nueva_linea(void) {
+    columna = 0;
+    if (++fila < 25) return;
+    for (int i = 0; i < 80 * 24; i++) VGA[i] = VGA[i + 80];
+    for (int i = 80 * 24; i < 80 * 25; i++) VGA[i] = 0x0720;
+    fila = 24;
+}
+
+/* La pantalla VGA no entiende UTF-8: los acentos se ven solo en el puerto serie. */
+void ds_scouter_texto(const char *t) {
+    for (; *t; t++) {
+        serie(*t);
+        if (*t == '\n' || columna == 80) nueva_linea();
+        if (*t != '\n' && (*t & 0x80) == 0) VGA[fila * 80 + columna++] = 0x0A00 | (uint8_t)*t;
+    }
+    serie('\n');
+    nueva_linea();
+}
+
+void ds_scouter_natural(uint32_t n) {
+    char b[11];
+    int i = 10;
+    b[i] = 0;
+    do { b[--i] = '0' + n % 10; n /= 10; } while (n);
+    ds_scouter_texto(b + i);
+}
+
+void ds_scouter_entero(int32_t n) {
+    char b[12];
+    uint32_t v = n < 0 ? 0u - (uint32_t)n : (uint32_t)n;
+    int i = 11;
+    b[i] = 0;
+    do { b[--i] = '0' + v % 10; v /= 10; } while (v);
+    if (n < 0) b[--i] = '-';
+    ds_scouter_texto(b + i);
+}
+
+_Noreturn void ds_panico(const char *m) {
+    ds_scouter_texto("PANICO:");
+    ds_scouter_texto(m);
+    ds_DETENER_CPU();
+    __builtin_unreachable();
+}
+
+/* Asignador simple: todavia no libera memoria. */
+void *ds_reservar(size_t n) {
+    n = (n + 7) & ~(size_t)7;
+    if (n > sizeof monton - usado) ds_panico("sin memoria");
+    void *p = monton + usado;
+    usado += n;
+    return p;
+}
+
+void *memset(void *d, int v, size_t n) {
+    for (uint8_t *p = d; n; n--) *p++ = (uint8_t)v;
+    return d;
+}
+void *memcpy(void *d, const void *s, size_t n) {
+    uint8_t *p = d;
+    for (const uint8_t *q = s; n; n--) *p++ = *q++;
+    return d;
+}
+
+void kmain(void) {
+    for (int i = 0; i < 80 * 25; i++) VGA[i] = 0x0720;
+    ds_principal();
+}
