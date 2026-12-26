@@ -6,6 +6,17 @@ KI ki = 5
 KI energia = 100
 KI esferas = 0
 
+# Batalla
+KI en_batalla = RELLENO
+KI vida = 100
+KI vida_vegeta = 100
+KI turno = 0
+
+# Tareas en segundo plano
+KI meditando = RELLENO
+KI radar = 0
+KI ultimo_segundo = 0
+
 # ------------------------------------------------------------- teclado
 TECNICA tecla_a_letra(c: entero): byte {
     SENSAR c >= 0x02 FUSION c <= 0x0B {
@@ -26,16 +37,25 @@ TECNICA tecla_a_letra(c: entero): byte {
     TRANSMITIR 0
 }
 
-TECNICA leer_tecla(): entero {
+# No espera: devuelve 0 si no hay ninguna tecla
+TECNICA sondear_tecla(): entero {
     KI codigo = 0
-    KI hay = RELLENO
     PROHIBIDO {
-        ENTRENAR INVERTIR hay {
-            hay = Y_BITS(natural(LEER_PUERTO(0x64)), 1) == 1
+        SENSAR Y_BITS(natural(LEER_PUERTO(0x64)), 1) == 1 {
+            codigo = entero(LEER_PUERTO(0x60))
         }
-        codigo = entero(LEER_PUERTO(0x60))
     }
     TRANSMITIR codigo
+}
+
+# Reloj de la computadora (solo cambia una vez por segundo)
+TECNICA leer_segundo(): entero {
+    KI s = 0
+    PROHIBIDO {
+        ESCRIBIR_PUERTO(0x70, 0)
+        s = entero(LEER_PUERTO(0x71))
+    }
+    TRANSMITIR s
 }
 
 TECNICA es(comando: texto): logico {
@@ -61,6 +81,10 @@ ROSHI ayuda() {
     SCOUTER "  kamehameha  lanza tu ataque"
     SCOUTER "  shenron     pide un deseo con las 7 esferas"
     SCOUTER "  capsula     limpia la pantalla"
+    SCOUTER "  vegeta      batalla: golpe, kamehameha, senzu, huir"
+    SCOUTER "  meditar     tarea: recupera energia de fondo"
+    SCOUTER "  radar       tarea: busca una esfera en 10 segundos"
+    SCOUTER "  tareas      muestra las tareas activas"
 }
 
 ROSHI medir() {
@@ -110,8 +134,151 @@ ROSHI shenron() {
     }
 }
 
+# ------------------------------------------------------------- batalla
+ROSHI estado_batalla() {
+    ESCRIBIR("Vos: ")
+    ESCRIBIR_NUMERO(vida)
+    ESCRIBIR("  Vegeta: ")
+    ESCRIBIR_NUMERO(vida_vegeta)
+    ESCRIBIR("  Energia: ")
+    ESCRIBIR_NUMERO(energia)
+    ESCRIBIR_LETRA(10)
+}
+
+ROSHI empezar_batalla() {
+    en_batalla = CANON
+    vida = 100
+    vida_vegeta = 100
+    turno = 0
+    energia = 100
+    SCOUTER "Vegeta: preparate, insecto!"
+    estado_batalla()
+}
+
+ROSHI turno_vegeta() {
+    SENSAR vida_vegeta <= 0 {
+        en_batalla = RELLENO
+        ki += 10000
+        SCOUTER "Ganaste! Tu ki sube 10000."
+    } ESQUIVAR {
+        turno += 1
+        SENSAR turno % 3 == 0 {
+            SCOUTER "Vegeta: FINAL FLASH!"
+            vida -= 30
+        } ESQUIVAR {
+            SCOUTER "Vegeta te golpea."
+            vida -= 12
+        }
+        SENSAR vida <= 0 {
+            en_batalla = RELLENO
+            SCOUTER "Perdiste. Entrena y volve a intentarlo."
+        } ESQUIVAR {
+            estado_batalla()
+        }
+    }
+}
+
+ROSHI batalla() {
+    SENSAR es("golpe") {
+        SENSAR energia < 10 {
+            SCOUTER "Sin energia: usa senzu."
+        } ESQUIVAR {
+            energia -= 10
+            vida_vegeta -= 15
+            SCOUTER "Golpe directo!"
+            turno_vegeta()
+        }
+    } ESQUIVAR SENSAR es("kamehameha") {
+        SENSAR energia < 40 {
+            SCOUTER "No te alcanza la energia."
+        } ESQUIVAR {
+            energia -= 40
+            vida_vegeta -= 35
+            SENSAR ki > 8000 {
+                vida_vegeta -= 10
+            }
+            SCOUTER "KA... ME... HA... ME... HAAAAA!"
+            turno_vegeta()
+        }
+    } ESQUIVAR SENSAR es("senzu") {
+        energia = 100
+        vida = 100
+        SCOUTER "Semilla del ermitano!"
+        turno_vegeta()
+    } ESQUIVAR SENSAR es("huir") {
+        en_batalla = RELLENO
+        SCOUTER "Escapaste con la teletransportacion."
+    } ESQUIVAR {
+        SCOUTER "En batalla: golpe, kamehameha, senzu, huir"
+    }
+}
+
+# -------------------------------------------------------------- tareas
+ROSHI listar_tareas() {
+    SENSAR meditando {
+        SCOUTER "- meditar: activa"
+    }
+    SENSAR radar > 0 {
+        ESCRIBIR("- radar: faltan ")
+        ESCRIBIR_NUMERO(radar)
+        SCOUTER " segundos"
+    }
+    SENSAR INVERTIR meditando FUSION radar == 0 {
+        SCOUTER "No hay tareas activas."
+    }
+}
+
+# Vuelve a mostrar lo que se estaba escribiendo
+ROSHI mostrar_prompt() {
+    ESCRIBIR("goku> ")
+    KI i = 0
+    ENTRENAR i < largo {
+        ESCRIBIR_LETRA(linea[i])
+        i += 1
+    }
+}
+
+ROSHI avisar(mensaje: texto) {
+    ESCRIBIR_LETRA(10)
+    SCOUTER mensaje
+    mostrar_prompt()
+}
+
+# Cada tarea avanza un paso por segundo y devuelve el control
+ROSHI avanzar_tareas() {
+    SENSAR meditando FUSION INVERTIR en_batalla {
+        energia += 5
+        SENSAR energia >= 100 {
+            energia = 100
+            meditando = RELLENO
+            avisar("Meditacion completa: energia al maximo.")
+        }
+    }
+    SENSAR radar > 0 {
+        radar -= 1
+        SENSAR radar == 0 {
+            SENSAR esferas < 7 {
+                esferas += 1
+            }
+            avisar("Radar del dragon: esfera encontrada!")
+        }
+    }
+}
+
 ROSHI ejecutar() {
     SENSAR largo == 0 {
+    } ESQUIVAR SENSAR en_batalla {
+        batalla()
+    } ESQUIVAR SENSAR es("vegeta") {
+        empezar_batalla()
+    } ESQUIVAR SENSAR es("meditar") {
+        meditando = CANON
+        SCOUTER "Meditando..."
+    } ESQUIVAR SENSAR es("radar") {
+        radar = 10
+        SCOUTER "Radar encendido."
+    } ESQUIVAR SENSAR es("tareas") {
+        listar_tareas()
     } ESQUIVAR SENSAR es("roshi") {
         ayuda()
     } ESQUIVAR SENSAR es("scouter") {
@@ -138,7 +305,12 @@ SCOUTER "Escribi roshi para ver los comandos."
 ESCRIBIR("goku> ")
 
 ENTRENAR CANON {
-    KI codigo = leer_tecla()
+    KI ahora = leer_segundo()
+    SENSAR ahora != ultimo_segundo {
+        ultimo_segundo = ahora
+        avanzar_tareas()
+    }
+    KI codigo = sondear_tecla()
     SENSAR codigo == 0x1C {
         ESCRIBIR_LETRA(10)
         ejecutar()

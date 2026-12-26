@@ -4,6 +4,31 @@
   # 🐉 DragonScript
 </div>
 
+## 🖥️ DragonScript OS
+
+Además del intérprete educativo, DragonScript **compila a código nativo** y tiene un
+pequeño kernel propio con consola, escrito en DragonScript.
+
+![Consola de DragonScript OS](docs/consola.png)
+
+- Compilador en **Rust** (y versión de referencia en Python) que genera C.
+- Arranca en QEMU sin un sistema operativo debajo.
+- Comandos de Dragon Ball, batalla contra Vegeta y tareas cooperativas en segundo plano.
+- Arranque, pantalla y memoria en C y ensamblador. Es un proyecto de aprendizaje.
+
+```
+cargo build --manifest-path compilador-rust/Cargo.toml
+compilador-rust/target/debug/dragonc kernel/kernel.ds --destino kernel -o kernel.elf
+qemu-system-i386 -kernel kernel.elf
+```
+
+Requiere Linux con `gcc`, `cargo` y `qemu-system-x86`. Escribí `roshi` para ver los comandos.
+Más detalles en [COMPILADOR.md](COMPILADOR.md).
+
+---
+
+## Intérprete educativo
+
 > Un lenguaje de programación interpretado inspirado en el universo de **Dragon Ball**, implementado en Python y pensado para **aprender a programar desde cero**.
 
 DragonScript **no** es una simple sustitución de palabras clave: es un lenguaje
