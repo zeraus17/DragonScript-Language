@@ -9,7 +9,7 @@ static _Alignas(8) uint8_t monton[1 << 20];
 static size_t usado;
 
 static void serie(char c) {
-    while (!(ds_LEER_PUERTO(0x3FD) & 0x20)) {}
+    for (int i = 0; i < 100000 && !(ds_LEER_PUERTO(0x3FD) & 0x20); i++) {}   /* puede no haber puerto serie */
     ds_ESCRIBIR_PUERTO(0x3F8, (uint8_t)c);
 }
 
@@ -125,7 +125,8 @@ void *memcpy(void *d, const void *s, size_t n) {
     return d;
 }
 
-void kmain(void) {
+void kmain(uint32_t magia, const uint8_t *info) {
+    if (ds_leer_pantalla_de_grub(magia, info)) ds_consola_a_memoria();
     for (int i = 0; i < 80 * 25; i++) VGA[i] = 0x0720;
     ds_iniciar_interrupciones();
     ds_principal();

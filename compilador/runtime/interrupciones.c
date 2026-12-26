@@ -78,7 +78,26 @@ static void poner(int n, uintptr_t f) {
     idt[n] = (struct puerta){ f & 0xFFFF, 0x08, 0, 0x8E, f >> 16 };
 }
 
+/* Las compus modernas traen un controlador mas nuevo (APIC) que puede tapar
+   al clasico (PIC), que es el que usamos: se apaga. */
+static void apagar_apic(void) {
+    uint32_t a = 1, b, c, d;
+    __asm__ volatile("cpuid" : "+a"(a), "=b"(b), "=c"(c), "=d"(d));
+    if (!(d & (1u << 9))) return;
+    __asm__ volatile("rdmsr" : "=a"(a), "=d"(d) : "c"(0x1B));
+    __asm__ volatile("wrmsr" : : "c"(0x1B), "a"(a & ~0xC00u), "d"(d));
+}
+
+static int reloj_ok;
+int ds_hay_reloj(void) { return reloj_ok; }
+static uint64_t ciclos(void) {
+    uint32_t a, d;
+    __asm__ volatile("rdtsc" : "=a"(a), "=d"(d));
+    return (uint64_t)d << 32 | a;
+}
+
 void ds_iniciar_interrupciones(void) {
+    apagar_apic();
     struct puntero g = { sizeof gdt - 1, (uintptr_t)gdt };
     __asm__ volatile(
         "lgdt %0\n"
@@ -88,6 +107,7 @@ void ds_iniciar_interrupciones(void) {
         : : "m"(g) : "eax", "memory");
 
     for (int i = 0; i < 32; i++) poner(i, (uintptr_t)excepcion);
+    for (int i = 32; i < 256; i++) poner(i, (uintptr_t)espuria);
     poner(32, (uintptr_t)irq_reloj);
     poner(33, (uintptr_t)teclado);
     poner(39, (uintptr_t)espuria);
@@ -108,8 +128,11 @@ void ds_iniciar_interrupciones(void) {
     ds_ESCRIBIR_PUERTO(0x40, divisor & 0xFF);
     ds_ESCRIBIR_PUERTO(0x40, divisor >> 8);
 
-    while (ds_LEER_PUERTO(0x64) & 1) ds_LEER_PUERTO(0x60);
+    for (int i = 0; i < 32 && (ds_LEER_PUERTO(0x64) & 1); i++) ds_LEER_PUERTO(0x60);
     __asm__ volatile("sti");
+    /* Comprobar que el reloj de verdad interrumpe. */
+    for (uint64_t fin = ciclos() + 1000000000ULL; !ticks && ciclos() < fin;) {}
+    reloj_ok = ticks != 0;
 }
 
 /* Un solo dueño por vez: si esta ocupado, espera su turno. */
@@ -126,4 +149,7 @@ void ds_soltar(int *candado) { *(volatile int *)candado = 0; }
 
 int32_t ds_TECLA(void) { return sale == entra ? 0 : cola[sale++ % sizeof cola]; }
 int32_t ds_TICKS(void) { return (int32_t)ticks; }
-void ds_ESPERAR(void) { __asm__ volatile("sti; hlt"); }
+void ds_ESPERAR(void) {
+    if (reloj_ok) __asm__ volatile("sti; hlt");
+    else __asm__ volatile("pause");
+}

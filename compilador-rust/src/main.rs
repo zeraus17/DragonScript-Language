@@ -18,6 +18,7 @@ const RUNTIME: &[(&str, &str)] = &[
     ("disco.c", include_str!("../../compilador/runtime/disco.c")),
     ("graficos.c", include_str!("../../compilador/runtime/graficos.c")),
     ("interprete.c", include_str!("../../compilador/runtime/interprete.c")),
+    ("fuente.h", include_str!("../../compilador/runtime/fuente.h")),
     ("arranque.S", include_str!("../../compilador/runtime/arranque.S")),
     ("enlazado.ld", include_str!("../../compilador/runtime/enlazado.ld")),
 ];

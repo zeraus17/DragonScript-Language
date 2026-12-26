@@ -2,8 +2,11 @@
 .section .multiboot, "a"
 .align 4
 .long 0x1BADB002
-.long 0
-.long -(0x1BADB002)
+.long 4                  /* pedir modo grafico */
+.long -(0x1BADB002 + 4)
+.long 0, 0, 0, 0, 0
+.long 0                  /* lineal */
+.long 0, 0, 32           /* la resolucion que prefiera la pantalla */
 .section .bss
 .align 16
 pila: .skip 131072
@@ -13,6 +16,8 @@ pila_fin:
 _start:
     mov $pila_fin, %esp
     cld
+    push %ebx            /* informacion de GRUB */
+    push %eax
     call kmain
 1:  cli
     hlt

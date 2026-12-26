@@ -27,6 +27,9 @@ Para crear una imagen de arranque: `./crear_iso.sh` (necesita `grub-pc-bin`, `xo
 Los datos compartidos se declaran con `ESFERA` y solo se pueden usar dentro de `POSEER`:
 el compilador rechaza cualquier otro acceso.
 
+La ISO arranca en BIOS y en UEFI (`sh probar_uefi.sh` la prueba como en una compu moderna).
+La tipografía es Terminus (licencia SIL OFL 1.1).
+
 Requiere Linux con `gcc`, `cargo` y `qemu-system-x86`. Escribí `roshi` para ver los comandos.
 Más detalles en [COMPILADOR.md](COMPILADOR.md).
 
