@@ -2,7 +2,7 @@
    en su primer sector, para no tocar nunca un disco ajeno. */
 #include "runtime.h"
 
-static uint8_t datos[512];
+static uint8_t datos[2048];    /* sectores 1 a 4 */
 
 static uint16_t leer16(void) {
     uint16_t v;
@@ -55,15 +55,27 @@ static int es_dragon(void) {
     return 1;
 }
 
-int ds_DISCO_LEER(void) { return es_dragon() && leer_sector(1, datos); }
+int ds_DISCO_LEER(void) {
+    if (!es_dragon()) return 0;
+    for (int s = 0; s < 4; s++)
+        if (!leer_sector(1 + s, datos + s * 512)) return 0;
+    return 1;
+}
 
-int ds_DISCO_GUARDAR(void) {
-    if (!es_dragon() || !orden(1, 0x30)) return 0;
-    for (int i = 0; i < 512; i += 2) escribir16(datos[i] | (datos[i + 1] << 8));
+static int escribir_sector(uint32_t sector, const uint8_t *b) {
+    if (!orden(sector, 0x30)) return 0;
+    for (int i = 0; i < 512; i += 2) escribir16(b[i] | (b[i + 1] << 8));
     if (!esperar_disco(0)) return 0;
     ds_ESCRIBIR_PUERTO(0x1F7, 0xE7);                /* volcar la cache */
     return esperar_disco(0);
 }
 
-uint8_t ds_DISCO_BYTE(int32_t i) { return datos[ds_indice(i, 512)]; }
-void ds_DISCO_PONER(int32_t i, uint8_t v) { datos[ds_indice(i, 512)] = v; }
+int ds_DISCO_GUARDAR(void) {
+    if (!es_dragon()) return 0;
+    for (int s = 0; s < 4; s++)
+        if (!escribir_sector(1 + s, datos + s * 512)) return 0;
+    return 1;
+}
+
+uint8_t ds_DISCO_BYTE(int32_t i) { return datos[ds_indice(i, 2048)]; }
+void ds_DISCO_PONER(int32_t i, uint8_t v) { datos[ds_indice(i, 2048)] = v; }
